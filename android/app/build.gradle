@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         applicationId "de.budgetiser.budgetiser"
-        minSdkVersion 30 // see: https://apilevels.com/
+        minSdkVersion flutter.minSdkVersion // see: https://apilevels.com/
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
@@ -57,4 +57,11 @@ kotlin {
 
 flutter {
     source '../..'
+}
+
+afterEvaluate {
+    tasks.withType(com.flutter.gradle.tasks.FlutterTask).configureEach {
+        // Icon code points are loaded from the database at runtime.
+        treeShakeIcons = false
+    }
 }
