@@ -1,6 +1,6 @@
 import 'package:budgetiser/core/database/models/selectable.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SelectableIconWithText extends StatelessWidget {
   /// Colored icon of [selectable] with name to the right

@@ -4,7 +4,7 @@ import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AccountBarChartScreen extends StatefulWidget {

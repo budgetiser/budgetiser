@@ -1,7 +1,7 @@
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/shared/widgets/arrow_icon.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TransactionAccountVisualizationSmall extends StatelessWidget {
   /// small transaction visualization with arrow and icons for account/s

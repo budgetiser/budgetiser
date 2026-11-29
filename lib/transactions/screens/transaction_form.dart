@@ -17,7 +17,7 @@ import 'package:budgetiser/transactions/screens/transactions_screen.dart';
 import 'package:budgetiser/transactions/widgets/visualize_transaction.dart';
 
 import 'package:equations/equations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

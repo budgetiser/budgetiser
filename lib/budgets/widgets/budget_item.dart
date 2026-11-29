@@ -1,6 +1,6 @@
 import 'package:budgetiser/budgets/screens/budget_form.dart';
 import 'package:budgetiser/core/database/models/budget.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BudgetItem extends StatelessWidget {
   const BudgetItem({

@@ -1,5 +1,5 @@
 import 'package:budgetiser/settings/services/settings_stream.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppearanceSettingTile extends StatefulWidget {

@@ -1,7 +1,7 @@
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/selectable.dart';
 import 'package:budgetiser/shared/utils/color_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Use .label for a readable string representation
 enum IntervalUnit {

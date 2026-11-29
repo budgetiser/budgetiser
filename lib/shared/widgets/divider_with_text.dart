@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DividerWithText extends StatelessWidget {
   /// Divider with small gray text in between (shifted slightly to the left, can be adjusted with [leftWidth])

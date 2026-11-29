@@ -2,7 +2,7 @@ import 'package:budgetiser/categories/widgets/category_item.dart';
 import 'package:budgetiser/categories/widgets/category_tree_tile.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CategoryTree extends StatefulWidget {

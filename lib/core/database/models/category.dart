@@ -1,6 +1,6 @@
 import 'package:budgetiser/core/database/models/selectable.dart';
 import 'package:budgetiser/shared/utils/color_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TransactionCategory extends Selectable {
   int id;

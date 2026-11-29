@@ -2,7 +2,7 @@
 
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SimpleAccountStatTables extends StatelessWidget {
   const SimpleAccountStatTables({
