@@ -2,7 +2,7 @@ import 'package:budgetiser/accounts/screens/account_form.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/shared/widgets/picker/selectable/multi_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AccountMultiPicker extends StatefulWidget {

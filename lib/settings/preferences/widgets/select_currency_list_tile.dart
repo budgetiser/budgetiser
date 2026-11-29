@@ -1,5 +1,5 @@
 import 'package:budgetiser/settings/services/setting_currency.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SelectCurrencyListTile extends StatefulWidget {
   const SelectCurrencyListTile({super.key});

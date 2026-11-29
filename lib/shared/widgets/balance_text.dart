@@ -1,6 +1,6 @@
 import 'package:budgetiser/settings/services/setting_currency.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BalanceText extends StatefulWidget {
   /// Widget to display a currency number with the correct currency symbol.

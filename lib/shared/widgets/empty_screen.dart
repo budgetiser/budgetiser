@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EmptyScreen extends StatelessWidget {
   /// Widget to display when there is no data available.

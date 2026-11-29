@@ -1,6 +1,6 @@
 import 'package:budgetiser/core/database/models/selectable.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GeneralMultiPicker<T extends Selectable> extends StatefulWidget {
   const GeneralMultiPicker({

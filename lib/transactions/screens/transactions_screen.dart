@@ -9,7 +9,7 @@ import 'package:budgetiser/core/drawer.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
 import 'package:budgetiser/transactions/widgets/transaction_expansion_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class TransactionsScreen extends StatefulWidget {

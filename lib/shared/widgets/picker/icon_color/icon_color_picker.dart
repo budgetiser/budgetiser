@@ -1,6 +1,6 @@
 import 'package:budgetiser/shared/utils/color_utils.dart';
 import 'package:budgetiser/shared/widgets/picker/icon_color/dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class IconColorPicker extends StatefulWidget {
   const IconColorPicker({

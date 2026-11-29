@@ -3,7 +3,7 @@ import 'package:budgetiser/categories/picker/category_picker.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/shared/widgets/picker/segmented_duration_picker.dart';
 import 'package:budgetiser/statistics/screens/category_stat/simple_category_stat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SimpleCategoryStatScreen extends StatefulWidget {
   const SimpleCategoryStatScreen({super.key});
