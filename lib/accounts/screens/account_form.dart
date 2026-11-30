@@ -14,8 +14,10 @@ class AccountForm extends StatefulWidget {
   const AccountForm({
     super.key,
     this.initialAccount,
+    this.onViewTransactions,
   });
   final Account? initialAccount;
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   State<AccountForm> createState() => _AccountFormState();
@@ -171,7 +173,16 @@ class _AccountFormState extends State<AccountForm> {
                         label: const Text('View all transactions'),
                         icon: const Icon(Icons.list),
                         heroTag: 'viewTransactions',
-                        onPressed: (() {
+                        onPressed: () {
+                          if (widget.onViewTransactions != null) {
+                            final account = widget.initialAccount!;
+                            Navigator.of(context).popUntil(
+                              (route) => route.isFirst,
+                            );
+                            widget.onViewTransactions!(account);
+                            return;
+                          }
+
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (context) => TransactionsScreen(
@@ -182,7 +193,7 @@ class _AccountFormState extends State<AccountForm> {
                               ),
                             ),
                           );
-                        }),
+                        },
                       ),
                     ],
                   ),

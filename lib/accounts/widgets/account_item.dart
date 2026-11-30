@@ -29,10 +29,12 @@ class AccountItem extends StatelessWidget {
     super.key,
     required this.accountData,
     this.onAccountChanged,
+    this.onViewTransactions,
   });
 
   final Account accountData;
   final VoidCallback? onAccountChanged;
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +46,7 @@ class AccountItem extends StatelessWidget {
           MaterialPageRoute(
             builder: (context) => AccountForm(
               initialAccount: accountData,
+              onViewTransactions: onViewTransactions,
             ),
           ),
         );

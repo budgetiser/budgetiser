@@ -13,11 +13,13 @@ class AccountScreen extends StatefulWidget {
   const AccountScreen({
     super.key,
     this.currentSort = SortedByEnum.numberDescending,
+    this.onViewTransactions,
   });
 
   static String routeID = 'account';
 
   final SortedByEnum currentSort;
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -90,6 +92,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       return AccountItem(
                         accountData: accountList[index],
                         onAccountChanged: _refreshAccountList,
+                        onViewTransactions: widget.onViewTransactions,
                       );
                     },
                   ),
@@ -119,6 +122,7 @@ class _AccountScreenState extends State<AccountScreen> {
           return AccountItem(
             accountData: archivedAccountList[index],
             onAccountChanged: _refreshAccountList,
+            onViewTransactions: widget.onViewTransactions,
           );
         },
       ),

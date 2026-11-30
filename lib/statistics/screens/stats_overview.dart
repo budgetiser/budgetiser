@@ -1,3 +1,4 @@
+import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/statistics/screens/account_bar_chart/account_bar_chart_screen.dart';
 import 'package:budgetiser/statistics/screens/account_stat/simple_account_stat_screen.dart';
 import 'package:budgetiser/statistics/screens/category_stat/simple_category_stat_screen.dart';
@@ -6,7 +7,12 @@ import 'package:budgetiser/statistics/screens/stat_preview_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StatsOverview extends StatefulWidget {
-  const StatsOverview({super.key});
+  const StatsOverview({
+    super.key,
+    this.onViewTransactions,
+  });
+
+  final ValueChanged<Account>? onViewTransactions;
   static String routeID = 'stats_overview';
 
   @override
@@ -76,7 +82,9 @@ class _StatsOverviewState extends State<StatsOverview> {
           onTap: () => {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (context) => const AccountBarChartScreen(),
+                builder: (context) => AccountBarChartScreen(
+                  onViewTransactions: widget.onViewTransactions,
+                ),
               ),
             ),
           },

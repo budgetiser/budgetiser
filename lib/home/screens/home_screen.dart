@@ -1,4 +1,5 @@
 import 'package:budgetiser/accounts/widgets/account_items_widget.dart';
+import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/statistics/screens/account_stat/simple_account_stat_screen.dart';
 import 'package:budgetiser/statistics/screens/category_stat/simple_category_stat_screen.dart';
 import 'package:budgetiser/statistics/screens/stat_preview_widget.dart';
@@ -7,7 +8,10 @@ import 'package:material_ui/material_ui.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
+    this.onViewTransactions,
   });
+
+  final ValueChanged<Account>? onViewTransactions;
   static String routeID = 'home';
 
   @override
@@ -23,7 +27,9 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Card.outlined(
             color: Theme.of(context).hoverColor,
-            child: AccountItemsWidget(),
+            child: AccountItemsWidget(
+              onViewTransactions: widget.onViewTransactions,
+            ),
           ),
           Expanded(
             child: GridView.count(

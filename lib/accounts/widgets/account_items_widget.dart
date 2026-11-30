@@ -9,8 +9,10 @@ import 'package:provider/provider.dart';
 class AccountItemsWidget extends StatelessWidget {
   AccountItemsWidget({
     super.key,
+    this.onViewTransactions,
   });
 
+  final ValueChanged<Account>? onViewTransactions;
   final recentlyUsedAccount = RecentlyUsed<Account>();
 
   @override
@@ -44,6 +46,7 @@ class AccountItemsWidget extends StatelessWidget {
               itemBuilder: (BuildContext context, int index) {
                 return AccountItem(
                   accountData: snapshot.data![index],
+                  onViewTransactions: onViewTransactions,
                 );
               },
             );

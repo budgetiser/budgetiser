@@ -49,6 +49,18 @@ class _NavBarState extends State<NavBar> {
     _loadAccountSort();
   }
 
+  void _selectMainIndex(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  void _showTransactionsForAccount(Account account) {
+    _transactionAccountsFilter = [account];
+    _transactionCategoriesFilter = [];
+    _selectMainIndex(2);
+  }
+
   Future<void> _loadAccountSort() async {
     final preferences = await SharedPreferences.getInstance();
     final savedSort = preferences.getString('key-account-screen-sorted-by');
@@ -258,9 +270,7 @@ class _NavBarState extends State<NavBar> {
     );
     if (!mounted || wasCreated != true) return;
 
-    setState(() {
-      _selectedIndex = 2;
-    });
+    _selectMainIndex(2);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Transaction saved')),
     );
@@ -327,16 +337,16 @@ class _NavBarState extends State<NavBar> {
             return;
           }
 
-          setState(() {
-            _selectedIndex = index < 2 ? index : index - 1;
-          });
+          _selectMainIndex(index < 2 ? index : index - 1);
         },
       ),
       body: SafeArea(
         child: IndexedStack(
           index: _selectedIndex,
           children: [
-            const HomeScreen(),
+            HomeScreen(
+              onViewTransactions: _showTransactionsForAccount,
+            ),
             Column(
               children: [
                 Padding(
@@ -349,7 +359,10 @@ class _NavBarState extends State<NavBar> {
                   child: IndexedStack(
                     index: _selectedManageScreen.index,
                     children: [
-                      AccountScreen(currentSort: _accountSort),
+                      AccountScreen(
+                        currentSort: _accountSort,
+                        onViewTransactions: _showTransactionsForAccount,
+                      ),
                       const CategoriesScreen(embedded: true),
                     ],
                   ),
@@ -373,7 +386,9 @@ class _NavBarState extends State<NavBar> {
                   child: IndexedStack(
                     index: _selectedAnalyzeScreen.index,
                     children: [
-                      const StatsOverview(),
+                      StatsOverview(
+                        onViewTransactions: _showTransactionsForAccount,
+                      ),
                       const BudgetScreen(embedded: true),
                     ],
                   ),

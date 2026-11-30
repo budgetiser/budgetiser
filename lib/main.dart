@@ -103,7 +103,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           builder: (context, child) => AccessibilityTools(
             checkSemanticLabels: true,
             checkFontOverflows: true,
-            buttonsAlignment: ButtonsAlignment.bottomLeft,
+            buttonsAlignment: ButtonsAlignment.topLeft,
             child: child,
           ),
           home: const NavBar(),
