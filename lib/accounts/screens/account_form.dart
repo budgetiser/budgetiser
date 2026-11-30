@@ -273,12 +273,17 @@ class _AccountFormState extends State<AccountForm> {
     }
   }
 
-  Future showBalanceDialog(BuildContext context) {
+  Future<void> showBalanceDialog(BuildContext accountContext) async {
     final formKey = GlobalKey<FormState>();
     var inputController = TextEditingController();
-    return showDialog(
-      context: context,
-      builder: (BuildContext context) {
+    final navigator = Navigator.of(accountContext);
+    final accountModel = Provider.of<AccountModel>(
+      accountContext,
+      listen: false,
+    );
+    await showDialog<void>(
+      context: accountContext,
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Set balance'),
           content: Form(
@@ -302,27 +307,35 @@ class _AccountFormState extends State<AccountForm> {
           actions: <Widget>[
             FloatingActionButton(
               onPressed: () {
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
               },
               backgroundColor: Colors.red,
               mini: true,
               child: const Icon(Icons.close),
             ),
             FloatingActionButton.extended(
-              onPressed: () {
+              onPressed: () async {
                 if (formKey.currentState!.validate()) {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
+                  final targetBalance = roundString(inputController.text);
+                  final balanceChange =
+                      targetBalance - roundString(balanceController.text);
+                  Navigator.pop(dialogContext);
+                  final wasCreated = await navigator.push<bool>(
                     MaterialPageRoute(
                       builder: (BuildContext context) => TransactionForm(
-                        initialBalance: (roundString(inputController.text) -
-                                roundString(balanceController.text))
-                            .toStringAsFixed(2),
+                        initialBalance: balanceChange.toStringAsFixed(2),
                         initialSelectedAccount: widget.initialAccount,
                       ),
                     ),
                   );
+                  if (!mounted || wasCreated != true) return;
+
+                  await accountModel.setAccountBalance(
+                    widget.initialAccount!.id,
+                    targetBalance,
+                  );
+                  if (!mounted) return;
+                  navigator.pop();
                 }
               },
               label: const Text('Set'),

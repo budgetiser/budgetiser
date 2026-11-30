@@ -8,14 +8,18 @@ import 'package:material_ui/material_ui.dart';
 
 @Preview(name: 'AccountItem', group: 'account')
 Widget previewAccountItem() {
-  return AccountItem(
-    accountData: Account(
-      id: 1,
-      name: 'Sample Account',
-      balance: 100.0,
-      icon: Icons.ac_unit,
-      color: Colors.blue,
-      description: 'Description of sample account',
+  return SizedBox(
+    height: 100,
+    width: 300,
+    child: AccountItem(
+      accountData: Account(
+        id: 1,
+        name: 'Sample Account',
+        balance: 100.0,
+        icon: Icons.ac_unit,
+        color: Colors.blue,
+        description: 'Description of sample account',
+      ),
     ),
   );
 }

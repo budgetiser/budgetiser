@@ -90,6 +90,7 @@ class AccountModel extends ChangeNotifier {
       where: 'id = ?',
       whereArgs: [accountID],
     );
+    notifyListeners();
   }
 
   Future<Account> getOneAccount(int id) async {

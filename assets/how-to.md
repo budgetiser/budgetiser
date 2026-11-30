@@ -4,14 +4,14 @@ This guide will help you quickly get started with the application by creating yo
 
 ## Create an account
 
-Open **Manage** in the bottom navigation, select **Accounts**, and tap **+**.
-Enter an account name and its current balance. You can also choose an icon and
-color.
+Open **Manage** in the bottom navigation, select **Accounts**, and tap the **+**
+in the top-right. Enter an account name and its current balance. You can also
+choose an icon and color.
 
 ## Create a transaction
 
-Open **Transactions** in the bottom navigation and tap **+**. Fill in the
-transaction details, choose your account, and select or create a category.
+Tap **Add** in the bottom navigation. Fill in the transaction details, choose
+your account, and select or create a category.
 
 ## Find categories, budgets, and statistics
 

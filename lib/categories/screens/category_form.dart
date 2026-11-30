@@ -35,7 +35,7 @@ class _CategoryFormState extends State<CategoryForm> {
   Color _color = randomColor();
   IconData _icon = Icons.abc;
   TransactionCategory? _parentCategory;
-  List<int>? _childrenList;
+  Future<List<TransactionCategory>>? _childrenFuture;
   List<String>? _allCategories; // Variable to store all categories
 
   double maxHeaderHeight = 200;
@@ -49,7 +49,7 @@ class _CategoryFormState extends State<CategoryForm> {
       descriptionController.text = widget.categoryData!.description ?? '';
       _color = widget.categoryData!.color;
       _icon = widget.categoryData!.icon;
-      _childrenList = widget.categoryData!.children;
+      _childrenFuture = _loadChildren();
       if (widget.categoryData!.parentID != null) {
         // fetch full parent if category has one
         fetchParentCategory(widget.categoryData!.parentID!);
@@ -81,6 +81,16 @@ class _CategoryFormState extends State<CategoryForm> {
     setState(() {
       _allCategories = categories.map((e) => e.name).toList();
     });
+  }
+
+  Future<List<TransactionCategory>> _loadChildren() async {
+    final categoryData = widget.categoryData;
+    if (categoryData == null) return [];
+
+    final categories = await CategoryModel().getAllCategories();
+    return categories
+        .where((category) => category.parentID == categoryData.id)
+        .toList();
   }
 
   void _validateName() {
@@ -185,19 +195,18 @@ class _CategoryFormState extends State<CategoryForm> {
               const SizedBox(
                 width: 16,
               ),
-              Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Expanded(
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   child: TextFormField(
                     controller: nameController,
                     cursorColor: _color,
                     autofocus: true,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                       labelText: 'Name',
-                      errorText:
-                          _nameError, // error message for duplicate name (does not block form submission)
+                      errorText: _nameError,
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -280,7 +289,7 @@ class _CategoryFormState extends State<CategoryForm> {
       return Container(); // new category
     }
     return FutureBuilder(
-      future: CategoryModel().getCategories(_childrenList!),
+      future: _childrenFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(
@@ -326,14 +335,18 @@ class _CategoryFormState extends State<CategoryForm> {
     return Semantics(
       label: 'Create child category',
       child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
+        onTap: () async {
+          await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (context) => CategoryForm.prefilledParent(
                 initialParentID: widget.categoryData!.id,
               ),
             ),
           );
+          if (!mounted) return;
+          setState(() {
+            _childrenFuture = _loadChildren();
+          });
         },
         child: const Chip(
           avatar: Icon(Icons.add),

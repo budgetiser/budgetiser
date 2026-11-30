@@ -115,12 +115,28 @@ class _NavBarState extends State<NavBar> {
       ];
     }
 
-    if (_selectedIndex == 1 &&
-        _selectedManageScreen == _ManageScreen.accounts) {
+    if (_selectedIndex == 1) {
       return [
-        SortByIconWidget(
-          initialSort: _accountSort,
-          onChangedCallback: _setAccountSort,
+        if (_selectedManageScreen == _ManageScreen.accounts)
+          SortByIconWidget(
+            initialSort: _accountSort,
+            onChangedCallback: _setAccountSort,
+          ),
+        IconButton(
+          tooltip: _selectedManageScreen == _ManageScreen.accounts
+              ? 'Create account'
+              : 'Create category',
+          icon: const Icon(Icons.add),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) =>
+                    _selectedManageScreen == _ManageScreen.accounts
+                        ? const AccountForm()
+                        : const CategoryForm(),
+              ),
+            );
+          },
         ),
       ];
     }
@@ -162,6 +178,23 @@ class _NavBarState extends State<NavBar> {
             ),
             onPressed: _showAccountFilter,
           ),
+        ),
+      ];
+    }
+
+    if (_selectedIndex == 3 &&
+        _selectedAnalyzeScreen == _AnalyzeScreen.budgets) {
+      return [
+        IconButton(
+          tooltip: 'Create a new budget',
+          icon: const Icon(Icons.add),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const BudgetForm(),
+              ),
+            );
+          },
         ),
       ];
     }
@@ -217,70 +250,20 @@ class _NavBarState extends State<NavBar> {
     );
   }
 
-  // Different FABs depending on the screen:
-  Widget? _buildFab() {
-    switch (_selectedIndex) {
-      case 1 when _selectedManageScreen == _ManageScreen.accounts:
-        return FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const AccountForm(),
-              ),
-            );
-          },
-          heroTag: 'create-account',
-          child: const Icon(Icons.add),
-        );
-      case 1 when _selectedManageScreen == _ManageScreen.categories:
-        return FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const CategoryForm(),
-              ),
-            );
-          },
-          tooltip: 'Create a new category',
-          heroTag: 'create-category',
-          child: const Icon(
-            Icons.add,
-            semanticLabel: 'create category',
-          ),
-        );
-      case 3 when _selectedAnalyzeScreen == _AnalyzeScreen.budgets:
-        return FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const BudgetForm(),
-              ),
-            );
-          },
-          tooltip: 'Create a new budget',
-          heroTag: 'create-budget',
-          child: const Icon(
-            Icons.add,
-            semanticLabel: 'create budget',
-          ),
-        );
-      case 2:
-        return FloatingActionButton(
-          child: const Icon(
-            Icons.add,
-            semanticLabel: 'add transaction',
-          ),
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const TransactionForm(),
-              ),
-            );
-          },
-        );
-      default:
-        return null;
-    }
+  Future<void> _addTransaction() async {
+    final wasCreated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => const TransactionForm(),
+      ),
+    );
+    if (!mounted || wasCreated != true) return;
+
+    setState(() {
+      _selectedIndex = 2;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Transaction saved')),
+    );
   }
 
   @override
@@ -300,7 +283,7 @@ class _NavBarState extends State<NavBar> {
         actions: _buildAppBarActions(),
       ),
       bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
+        items: <BottomNavigationBarItem>[
           BottomNavigationBarItem(
             icon: Icon(Icons.home),
             label: 'Home',
@@ -308,6 +291,23 @@ class _NavBarState extends State<NavBar> {
           BottomNavigationBarItem(
             icon: Icon(Icons.manage_accounts),
             label: 'Manage',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.add,
+                color: Theme.of(context).colorScheme.onPrimary,
+                semanticLabel: 'Add transaction',
+              ),
+            ),
+            label: 'Add',
+            tooltip: 'Add transaction',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.swap_horiz),
@@ -319,10 +319,17 @@ class _NavBarState extends State<NavBar> {
           ),
         ],
         type: BottomNavigationBarType.fixed,
-        currentIndex: _selectedIndex,
+        currentIndex: _selectedIndex < 2 ? _selectedIndex : _selectedIndex + 1,
         selectedItemColor: Theme.of(context).colorScheme.primary,
         onTap: (index) {
-          setState(() => _selectedIndex = index);
+          if (index == 2) {
+            _addTransaction();
+            return;
+          }
+
+          setState(() {
+            _selectedIndex = index < 2 ? index : index - 1;
+          });
         },
       ),
       body: SafeArea(
@@ -376,7 +383,6 @@ class _NavBarState extends State<NavBar> {
           ],
         ),
       ),
-      floatingActionButton: _buildFab(),
     );
   }
 }
