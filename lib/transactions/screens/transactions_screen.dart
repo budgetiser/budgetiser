@@ -29,13 +29,8 @@ class TransactionsScreen extends StatefulWidget {
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
-  final GlobalKey _futureBuilderKey = GlobalKey();
-
   List<Account> _currentFilterAccounts = [];
   List<TransactionCategory> _currentFilterCategories = [];
-
-  List<Account> _accountList =
-      <Account>[]; // used for caching all accounts in order to query the list only one time
 
   void _showAccountFilter() {
     showDialog<void>(
@@ -109,11 +104,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
-
-    Provider.of<AccountModel>(context, listen: false)
-        .getAllAccounts()
-        .then((value) => _accountList = value);
-
     if (widget.initialAccountsFilter != null) {
       _currentFilterAccounts = widget.initialAccountsFilter!;
     }
@@ -141,27 +131,45 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final body = Consumer<TransactionModel>(
-      builder: (context, model, child) {
-        return FutureBuilder<Map<String, int>>(
-          future: model.getMonthlyCount(
-            accounts: _currentFilterAccounts,
-            categories: _currentFilterCategories,
-          ),
-          key: _futureBuilderKey,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
+    final body = Consumer2<TransactionModel, AccountModel>(
+      builder: (context, transactionModel, accountModel, child) {
+        return FutureBuilder<List<Account>>(
+          future: accountModel.getAllAccounts(),
+          builder: (context, accountSnapshot) {
+            if (accountSnapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.data!.isEmpty) {
-              return EmptyScreen(
-                onPressed: const TransactionForm(),
-                type: 'transaction',
-              );
+            if (accountSnapshot.hasError) {
+              return Text('Error: ${accountSnapshot.error}');
             }
-            return _screenContent(snapshot.data!, _accountList);
+
+            return FutureBuilder<Map<String, int>>(
+              future: transactionModel.getMonthlyCount(
+                accounts: _currentFilterAccounts,
+                categories: _currentFilterCategories,
+              ),
+              builder: (context, transactionSnapshot) {
+                if (transactionSnapshot.connectionState !=
+                    ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                if (transactionSnapshot.hasError) {
+                  return Text('Error: ${transactionSnapshot.error}');
+                }
+                if (transactionSnapshot.data!.isEmpty) {
+                  return EmptyScreen(
+                    onPressed: const TransactionForm(),
+                    type: 'transaction',
+                  );
+                }
+                return _screenContent(
+                  transactionSnapshot.data!,
+                  accountSnapshot.data!,
+                );
+              },
+            );
           },
         );
       },

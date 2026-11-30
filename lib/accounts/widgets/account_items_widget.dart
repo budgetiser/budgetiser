@@ -1,6 +1,7 @@
 import 'package:budgetiser/accounts/widgets/account_item.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
+import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/services/recently_used.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -14,8 +15,8 @@ class AccountItemsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AccountModel>(
-      builder: (context, model, child) {
+    return Consumer2<AccountModel, TransactionModel>(
+      builder: (context, model, transactionModel, child) {
         return FutureBuilder(
           future: recentlyUsedAccount.getList(),
           builder: (context, snapshot) {

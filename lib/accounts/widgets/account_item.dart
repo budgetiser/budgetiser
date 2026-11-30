@@ -28,22 +28,26 @@ class AccountItem extends StatelessWidget {
   const AccountItem({
     super.key,
     required this.accountData,
+    this.onAccountChanged,
   });
 
   final Account accountData;
+  final VoidCallback? onAccountChanged;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(15),
-      onTap: () => {
-        Navigator.of(context).push(
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        final wasSaved = await navigator.push<bool>(
           MaterialPageRoute(
             builder: (context) => AccountForm(
               initialAccount: accountData,
             ),
           ),
-        ),
+        );
+        if (wasSaved == true) onAccountChanged?.call();
       },
       child: Container(
         margin: const EdgeInsets.fromLTRB(10, 5, 10, 0),
@@ -66,14 +70,19 @@ class AccountItem extends StatelessWidget {
                   children: [
                     InkWell(
                       onTap: () {
-                        Navigator.of(context).push(
+                        final navigator = Navigator.of(context);
+                        navigator
+                            .push<bool>(
                           MaterialPageRoute(
                             builder: (context) => TransactionForm(
                               initialSelectedAccount: accountData,
                               initialBalance: '',
                             ),
                           ),
-                        );
+                        )
+                            .then((wasCreated) {
+                          if (wasCreated == true) onAccountChanged?.call();
+                        });
                       },
                       child: Icon(
                         Icons.arrow_upward,
@@ -84,14 +93,19 @@ class AccountItem extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: () {
-                        Navigator.of(context).push(
+                        final navigator = Navigator.of(context);
+                        navigator
+                            .push<bool>(
                           MaterialPageRoute(
                             builder: (context) => TransactionForm(
                               initialSelectedAccount: accountData,
                               initialBalance: '-',
                             ),
                           ),
-                        );
+                        )
+                            .then((wasCreated) {
+                          if (wasCreated == true) onAccountChanged?.call();
+                        });
                       },
                       child: Icon(
                         Icons.arrow_downward,

@@ -2,6 +2,7 @@ import 'package:budgetiser/accounts/screens/account_form.dart';
 import 'package:budgetiser/accounts/widgets/account_item.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
+import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/shared/widgets/sort_by.dart';
@@ -23,6 +24,10 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
+  void _refreshAccountList() {
+    if (mounted) setState(() {});
+  }
+
   int sortFunction(Account a, Account b) {
     switch (widget.currentSort) {
       case SortedByEnum.nameDescending:
@@ -45,8 +50,8 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget screenContent() {
-    return Consumer<AccountModel>(
-      builder: (context, model, child) {
+    return Consumer2<AccountModel, TransactionModel>(
+      builder: (context, model, transactionModel, child) {
         return FutureBuilder<List<Account>>(
           future: model.getAllAccounts(),
           builder: (context, snapshot) {
@@ -55,14 +60,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: CircularProgressIndicator(),
               );
             }
+            if (snapshot.hasError) {
+              return const Text('Oops!');
+            }
             if (snapshot.data!.isEmpty) {
               return EmptyScreen(
                 onPressed: const AccountForm(),
                 type: 'account',
               );
-            }
-            if (snapshot.hasError) {
-              return const Text('Oops!');
             }
             snapshot.data!.sort(sortFunction);
             var accountList =
@@ -84,6 +89,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     itemBuilder: (BuildContext context, int index) {
                       return AccountItem(
                         accountData: accountList[index],
+                        onAccountChanged: _refreshAccountList,
                       );
                     },
                   ),
@@ -112,6 +118,7 @@ class _AccountScreenState extends State<AccountScreen> {
         itemBuilder: (BuildContext context, int index) {
           return AccountItem(
             accountData: archivedAccountList[index],
+            onAccountChanged: _refreshAccountList,
           );
         },
       ),

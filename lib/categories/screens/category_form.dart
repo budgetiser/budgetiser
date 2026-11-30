@@ -141,8 +141,9 @@ class _CategoryFormState extends State<CategoryForm> {
             width: 5,
           ),
           FloatingActionButton.extended(
-            onPressed: () {
+            onPressed: () async {
               if (_formKey.currentState!.validate()) {
+                final navigator = Navigator.of(context);
                 TransactionCategory a = TransactionCategory(
                   name: nameController.text.trim(),
                   icon: _icon,
@@ -154,15 +155,16 @@ class _CategoryFormState extends State<CategoryForm> {
                   parentID: _parentCategory?.id,
                   id: 0,
                 );
+                final categoryModel =
+                    Provider.of<CategoryModel>(context, listen: false);
                 if (widget.categoryData != null) {
                   a.id = widget.categoryData!.id;
-                  Provider.of<CategoryModel>(context, listen: false)
-                      .updateCategory(a);
+                  await categoryModel.updateCategory(a);
                 } else {
-                  Provider.of<CategoryModel>(context, listen: false)
-                      .createCategory(a);
+                  await categoryModel.createCategory(a);
                 }
-                Navigator.of(context).pop();
+                if (!mounted) return;
+                navigator.pop();
               }
             },
             label: const Text('Save'),

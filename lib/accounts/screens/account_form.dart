@@ -206,8 +206,9 @@ class _AccountFormState extends State<AccountForm> {
             width: 5,
           ),
           FloatingActionButton.extended(
-            onPressed: () {
+            onPressed: () async {
               if (_formKey.currentState!.validate()) {
+                final navigator = Navigator.of(context);
                 Account a = Account(
                   name: nameController.text.trim(),
                   icon: _icon,
@@ -217,15 +218,16 @@ class _AccountFormState extends State<AccountForm> {
                   id: 0,
                   archived: _isArchived,
                 );
+                final accountModel =
+                    Provider.of<AccountModel>(context, listen: false);
                 if (widget.initialAccount != null) {
                   a.id = widget.initialAccount!.id;
-                  Provider.of<AccountModel>(context, listen: false)
-                      .updateAccount(a);
+                  await accountModel.updateAccount(a);
                 } else {
-                  Provider.of<AccountModel>(context, listen: false)
-                      .createAccount(a);
+                  await accountModel.createAccount(a);
                 }
-                Navigator.of(context).pop();
+                if (!mounted) return;
+                navigator.pop(true);
               }
             },
             label: const Text('Save'),

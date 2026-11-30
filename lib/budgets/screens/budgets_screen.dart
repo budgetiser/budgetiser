@@ -2,6 +2,8 @@ import 'package:budgetiser/budgets/screens/budget_form.dart';
 import 'package:budgetiser/budgets/widgets/budget_item.dart';
 import 'package:budgetiser/core/database/models/budget.dart';
 import 'package:budgetiser/core/database/provider/budget_provider.dart';
+import 'package:budgetiser/core/database/provider/category_provider.dart';
+import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:grouped_list/grouped_list.dart';
@@ -20,8 +22,8 @@ class BudgetScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = Consumer<BudgetModel>(
-      builder: (context, model, child) {
+    final body = Consumer3<BudgetModel, TransactionModel, CategoryModel>(
+      builder: (context, model, transactionModel, categoryModel, child) {
         return FutureBuilder<List<Budget>>(
           future: model.getAllBudgets(),
           builder: (context, snapshot) {
