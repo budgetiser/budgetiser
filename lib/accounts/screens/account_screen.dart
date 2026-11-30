@@ -7,40 +7,24 @@ import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/shared/widgets/sort_by.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({
     super.key,
+    this.currentSort = SortedByEnum.numberDescending,
   });
+
   static String routeID = 'account';
+
+  final SortedByEnum currentSort;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  late SortedByEnum currentSort = SortedByEnum.numberDescending;
-
-  @override
-  void initState() {
-    initAsync();
-    super.initState();
-  }
-
-  void initAsync() async {
-    final preferences = await SharedPreferences.getInstance();
-    setState(() {
-      if (preferences.getString('key-account-screen-sorted-by') != null) {
-        currentSort = stringToEnumSortedByEnum(
-          preferences.getString('key-account-screen-sorted-by')!,
-        );
-      }
-    });
-  }
-
   int sortFunction(Account a, Account b) {
-    switch (currentSort) {
+    switch (widget.currentSort) {
       case SortedByEnum.nameDescending:
         return b.name.compareTo(a.name);
       case SortedByEnum.nameAscending:
@@ -57,29 +41,6 @@ class _AccountScreenState extends State<AccountScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: screenContent(),
-    );
-  }
-
-  AppBar appBar(BuildContext context) {
-    return AppBar(
-      actions: [
-        SortByIconWidget(
-          initialSort: currentSort,
-          onChangedCallback: (value) async {
-            setState(() {
-              currentSort = value;
-            });
-            final preferences = await SharedPreferences.getInstance();
-            preferences.setString(
-              'key-account-screen-sorted-by',
-              currentSort.toString(),
-            );
-          },
-        ),
-      ],
-      title: const Text(
-        'Accounts',
-      ),
     );
   }
 

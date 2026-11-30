@@ -2,15 +2,20 @@ import 'package:budgetiser/categories/screens/category_form.dart';
 import 'package:budgetiser/categories/widgets/category_tree.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
-import 'package:budgetiser/core/drawer.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:fuzzywuzzy/fuzzywuzzy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CategoriesScreen extends StatefulWidget {
-  const CategoriesScreen({super.key});
+  const CategoriesScreen({
+    super.key,
+    this.embedded = false,
+  });
+
   static String routeID = 'categories';
+
+  final bool embedded;
 
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
@@ -21,12 +26,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final body = _screenContent();
+    if (widget.embedded) {
+      return body;
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Categories'),
       ),
-      drawer: const CreateDrawer(),
-      body: _screenContent(),
+      body: body,
       floatingActionButton: FloatingActionButton(
         tooltip: 'Create a new category',
         onPressed: () {

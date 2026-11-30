@@ -47,69 +47,23 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       _currentFilterCategories = widget.initialCategoriesFilter!;
     }
   }
-  // actions: [
-  //   Semantics(
-  //     label: 'filter by category',
-  //     child: IconButton(
-  //       icon: badges.Badge(
-  //         badgeContent: Text(
-  //           _currentFilterCategories.length.toString(),
-  //           style: const TextStyle(fontSize: 12),
-  //         ),
-  //         showBadge: _currentFilterCategories.isNotEmpty,
-  //         child: const Icon(
-  //           Icons.filter_alt_sharp,
-  //           semanticLabel: 'filter by category',
-  //         ),
-  //       ),
-  //       onPressed: () {
-  //         showDialog(
-  //           context: context,
-  //           builder: (BuildContext context) {
-  //             return CategoryPicker.multi(
-  //               onCategoryPickedCallbackMulti: (selected) {
-  //                 setState(() {
-  //                   _currentFilterCategories = selected;
-  //                 });
-  //               },
-  //               initialValues: _currentFilterCategories,
-  //             );
-  //           },
-  //         );
-  //       },
-  //     ),
-  //   ),
-  //   Semantics(
-  //     label: 'filter by account',
-  //     child: IconButton(
-  //       icon: badges.Badge(
-  //         badgeContent: Text(
-  //           _currentFilterAccounts.length.toString(),
-  //           style: const TextStyle(fontSize: 12),
-  //         ),
-  //         showBadge: _currentFilterAccounts.isNotEmpty,
-  //         child: const Icon(
-  //           Icons.account_balance,
-  //           semanticLabel: 'filter by account',
-  //         ),
-  //       ),
-  //       onPressed: () {
-  //         showDialog(
-  //           context: context,
-  //           builder: (BuildContext context) {
-  //             return AccountMultiPicker(
-  //               onAccountsPickedCallback: (selected) {
-  //                 setState(() {
-  //                   _currentFilterAccounts = selected;
-  //                 });
-  //               },
-  //               initialValues: _currentFilterAccounts,
-  //             );
-  //           },
-  //         );
-  //       },
-  //     ),
-  //   ),
+
+  @override
+  void didUpdateWidget(covariant TransactionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(
+      oldWidget.initialAccountsFilter,
+      widget.initialAccountsFilter,
+    )) {
+      _currentFilterAccounts = widget.initialAccountsFilter ?? [];
+    }
+    if (!identical(
+      oldWidget.initialCategoriesFilter,
+      widget.initialCategoriesFilter,
+    )) {
+      _currentFilterCategories = widget.initialCategoriesFilter ?? [];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -138,19 +92,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         );
       },
     );
-    // floatingActionButton: FloatingActionButton(
-    //   child: const Icon(
-    //     Icons.add,
-    //     semanticLabel: 'add transaction',
-    //   ),
-    //   onPressed: () {
-    //     Navigator.of(context).push(
-    //       MaterialPageRoute(
-    //         builder: (context) => const TransactionForm(),
-    //       ),
-    //     );
-    //   },
-    // ),
   }
 
   Widget _screenContent(
