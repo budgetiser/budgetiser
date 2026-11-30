@@ -3,7 +3,7 @@ import 'package:budgetiser/core/database/models/budget.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/core/database/temporary_data/dataset.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BeautifulDataset extends DemoDataset {
   static final BeautifulDataset _instance = BeautifulDataset._internal();

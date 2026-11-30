@@ -5,7 +5,7 @@ import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/shared/widgets/sort_by.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -5,7 +5,7 @@ import 'package:budgetiser/settings/screens/settings_screen.dart';
 import 'package:budgetiser/statistics/screens/stats_overview.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
 import 'package:budgetiser/transactions/screens/transactions_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavBar extends StatefulWidget {
   const NavBar({super.key});

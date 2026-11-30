@@ -2,7 +2,7 @@ import 'package:budgetiser/settings/preferences/screens/user_preferences_screen.
 import 'package:budgetiser/settings/screens/about.dart';
 import 'package:budgetiser/settings/screens/danger_zone.dart';
 import 'package:budgetiser/settings/widgets/appearance_setting_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({

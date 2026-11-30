@@ -1,6 +1,6 @@
 import 'package:budgetiser/core/database/models/category.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 const Duration _kExpand = Duration(milliseconds: 200);
 

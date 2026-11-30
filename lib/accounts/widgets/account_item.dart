@@ -3,8 +3,8 @@ import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/balance_text.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:material_ui/material_ui.dart';
 
 @Preview(name: 'AccountItem', group: 'account')
 Widget previewAccountItem() {

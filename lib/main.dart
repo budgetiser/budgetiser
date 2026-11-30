@@ -3,12 +3,11 @@ import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/core/database/provider/budget_provider.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
-import 'package:budgetiser/core/navigationBar.dart';
+import 'package:budgetiser/core/navigation_bar.dart';
 import 'package:budgetiser/core/routes.dart';
 import 'package:budgetiser/settings/services/settings_stream.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class MyApp extends StatefulWidget {

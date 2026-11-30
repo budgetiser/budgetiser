@@ -1,7 +1,7 @@
 import 'package:budgetiser/core/database/models/selectable.dart';
 import 'package:budgetiser/shared/utils/color_utils.dart';
 import 'package:budgetiser/shared/utils/data_types_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Account extends Selectable {
   int id;
@@ -27,6 +27,7 @@ class Account extends Selectable {
         super(
           name: map['name'].toString(),
           color: Color(map['color']),
+          // ignore: non_const_argument_for_const_parameter
           icon: IconData(map['icon'], fontFamily: 'MaterialIcons'),
         );
 
