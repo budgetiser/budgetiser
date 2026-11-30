@@ -31,15 +31,37 @@ Future<void> main() async {
   );
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.system;
+  int _dynamicColorRefreshKey = 0;
+  bool _refreshDynamicColorsOnResume = false;
 
   @override
   void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SettingsStreamClass.instance.settingsStream.listen(changeAppTheme);
     SettingsStreamClass.instance.pushGetSettingsStream();
+  }
 
-    super.initState();
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _refreshDynamicColorsOnResume = true;
+    } else if (state == AppLifecycleState.resumed &&
+        _refreshDynamicColorsOnResume) {
+      _refreshDynamicColorsOnResume = false;
+      setState(() {
+        _dynamicColorRefreshKey++;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   /// e.g.: MyApp.of(context).changeTheme(ThemeMode.dark);
@@ -61,6 +83,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
+      key: ValueKey(_dynamicColorRefreshKey),
       builder: (lightColorScheme, darkColorScheme) {
         return MaterialApp(
           title: 'Budgetiser',

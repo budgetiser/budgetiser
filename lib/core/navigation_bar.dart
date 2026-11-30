@@ -23,7 +23,12 @@ enum _ManageScreen { accounts, categories }
 enum _AnalyzeScreen { statistics, budgets }
 
 class NavBar extends StatefulWidget {
-  const NavBar({super.key});
+  const NavBar({
+    super.key,
+    this.initialIndex = 0,
+  });
+
+  final int initialIndex;
 
   @override
   State<NavBar> createState() => _NavBarState();
@@ -40,6 +45,7 @@ class _NavBarState extends State<NavBar> {
   @override
   void initState() {
     super.initState();
+    _selectedIndex = widget.initialIndex;
     _loadAccountSort();
   }
 
@@ -314,7 +320,7 @@ class _NavBarState extends State<NavBar> {
         ],
         type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
-        selectedItemColor: Colors.amber[800],
+        selectedItemColor: Theme.of(context).colorScheme.primary,
         onTap: (index) {
           setState(() => _selectedIndex = index);
         },
@@ -346,6 +352,7 @@ class _NavBarState extends State<NavBar> {
             TransactionsScreen(
               initialAccountsFilter: _transactionAccountsFilter,
               initialCategoriesFilter: _transactionCategoriesFilter,
+              embedded: true,
             ),
             Column(
               children: [

@@ -13,7 +13,6 @@ import 'package:budgetiser/shared/widgets/forms/custom_input_field.dart';
 import 'package:budgetiser/shared/widgets/forms/screen_forms.dart';
 import 'package:budgetiser/shared/widgets/picker/date_picker.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
-import 'package:budgetiser/transactions/screens/transactions_screen.dart';
 import 'package:budgetiser/transactions/widgets/visualize_transaction.dart';
 
 import 'package:equations/equations.dart';
@@ -169,12 +168,7 @@ class _TransactionFormState extends State<TransactionForm> {
                       .createSingleTransaction(
                     _currentTransaction(),
                   );
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(
-                      builder: (context) => const TransactionsScreen(),
-                    ),
-                    (Route<dynamic> route) => false,
-                  );
+                  Navigator.of(context).pop();
                 }
               }
             },

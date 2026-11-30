@@ -1,3 +1,6 @@
+import 'package:badges/badges.dart' as badges;
+import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
+import 'package:budgetiser/categories/picker/category_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
@@ -13,11 +16,13 @@ class TransactionsScreen extends StatefulWidget {
     super.key,
     this.initialAccountsFilter,
     this.initialCategoriesFilter,
+    this.embedded = false,
   });
   static String routeID = 'transactions';
 
   final List<Account>? initialAccountsFilter;
   final List<TransactionCategory>? initialCategoriesFilter;
+  final bool embedded;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -31,6 +36,75 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   List<Account> _accountList =
       <Account>[]; // used for caching all accounts in order to query the list only one time
+
+  void _showAccountFilter() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AccountMultiPicker(
+        onAccountsPickedCallback: (selected) {
+          setState(() {
+            _currentFilterAccounts = selected;
+          });
+        },
+        initialValues: _currentFilterAccounts,
+      ),
+    );
+  }
+
+  void _showCategoryFilter() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => CategoryPicker.multi(
+        onCategoryPickedCallbackMulti: (selected) {
+          setState(() {
+            _currentFilterCategories = selected;
+          });
+        },
+        initialValues: _currentFilterCategories,
+      ),
+    );
+  }
+
+  List<Widget> _buildStandaloneAppBarActions() {
+    return [
+      Semantics(
+        label: 'filter by category',
+        child: IconButton(
+          tooltip: 'Filter by category',
+          icon: badges.Badge(
+            badgeContent: Text(
+              _currentFilterCategories.length.toString(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            showBadge: _currentFilterCategories.isNotEmpty,
+            child: const Icon(
+              Icons.filter_alt_sharp,
+              semanticLabel: 'filter by category',
+            ),
+          ),
+          onPressed: _showCategoryFilter,
+        ),
+      ),
+      Semantics(
+        label: 'filter by account',
+        child: IconButton(
+          tooltip: 'Filter by account',
+          icon: badges.Badge(
+            badgeContent: Text(
+              _currentFilterAccounts.length.toString(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            showBadge: _currentFilterAccounts.isNotEmpty,
+            child: const Icon(
+              Icons.account_balance,
+              semanticLabel: 'filter by account',
+            ),
+          ),
+          onPressed: _showAccountFilter,
+        ),
+      ),
+    ];
+  }
 
   @override
   void initState() {
@@ -67,7 +141,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<TransactionModel>(
+    final body = Consumer<TransactionModel>(
       builder: (context, model, child) {
         return FutureBuilder<Map<String, int>>(
           future: model.getMonthlyCount(
@@ -91,6 +165,32 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           },
         );
       },
+    );
+
+    if (widget.embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Transactions'),
+        actions: _buildStandaloneAppBarActions(),
+      ),
+      body: body,
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add transaction',
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => const TransactionForm(),
+            ),
+          );
+        },
+        child: const Icon(
+          Icons.add,
+          semanticLabel: 'add transaction',
+        ),
+      ),
     );
   }
 

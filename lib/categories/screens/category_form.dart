@@ -152,12 +152,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   Provider.of<CategoryModel>(context, listen: false)
                       .createCategory(a);
                 }
-                // Navigator.of(context).pop();
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  'categories',
-                  ModalRoute.withName('/'),
-                );
+                Navigator.of(context).pop();
               }
             },
             label: const Text('Save'),
