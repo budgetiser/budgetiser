@@ -27,7 +27,7 @@ class PerformanceTestDataset extends DemoDataset {
 
   List<Account> generateAccounts() {
     return List<Account>.generate(
-      1000,
+      100,
       (int index) {
         index++; // db starts with index 1
         return Account(

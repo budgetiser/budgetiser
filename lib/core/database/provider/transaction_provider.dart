@@ -320,6 +320,113 @@ class TransactionModel extends ChangeNotifier {
     return months;
   }
 
+  Future<Map<String, Map<String, int>>> getMonthlyDayCounts({
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    final whereClauses = <String>[];
+    final whereArguments = <Object>[];
+    final accountIds = accounts?.map((account) => account.id).toList();
+    if (accountIds != null && accountIds.isNotEmpty) {
+      final placeholders = List.filled(accountIds.length, '?').join(', ');
+      whereClauses.add(
+        '(account1_id IN ($placeholders) OR account2_id IN ($placeholders))',
+      );
+      whereArguments
+        ..addAll(accountIds)
+        ..addAll(accountIds);
+    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      final placeholders = List.filled(categoryIds.length, '?').join(', ');
+      whereClauses.add('category_id IN ($placeholders)');
+      whereArguments.addAll(categoryIds);
+    }
+
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        STRFTIME('%Y-%m', DATETIME(ROUND(date / 1000), 'unixepoch', 'localtime')) AS month,
+        STRFTIME('%Y-%m-%d', DATETIME(ROUND(date / 1000), 'unixepoch', 'localtime')) AS day,
+        COUNT(*) AS amount
+      FROM singleTransaction
+      ${whereClauses.isEmpty ? '' : 'WHERE ${whereClauses.join(' AND ')}'}
+      GROUP BY month, day
+      ORDER BY month DESC, day DESC
+    ''',
+      whereArguments,
+    );
+
+    final result = <String, Map<String, int>>{};
+    for (final row in rows) {
+      final month = row['month'] as String;
+      final day = row['day'] as String;
+      result.putIfAbsent(month, () => {})[day] = row['amount'] as int;
+    }
+    return result;
+  }
+
+  Future<List<SingleTransaction>> getFilteredTransactionsByDayPage({
+    required DateTime day,
+    required int pageSize,
+    required int offset,
+    required List<Account> fullAccountList,
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    final whereClauses = <String>[
+      'singleTransaction.date >= ?',
+      'singleTransaction.date < ?',
+    ];
+    final dayStart = DateTime(day.year, day.month, day.day);
+    final nextDay = DateTime(day.year, day.month, day.day + 1);
+    final whereArguments = <Object>[
+      dayStart.millisecondsSinceEpoch,
+      nextDay.millisecondsSinceEpoch,
+    ];
+    final accountIds = accounts?.map((account) => account.id).toList();
+    if (accountIds != null && accountIds.isNotEmpty) {
+      final placeholders = List.filled(accountIds.length, '?').join(', ');
+      whereClauses.add(
+        '(singleTransaction.account1_id IN ($placeholders) OR '
+        'singleTransaction.account2_id IN ($placeholders))',
+      );
+      whereArguments
+        ..addAll(accountIds)
+        ..addAll(accountIds);
+    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      final placeholders = List.filled(categoryIds.length, '?').join(', ');
+      whereClauses.add('singleTransaction.category_id IN ($placeholders)');
+      whereArguments.addAll(categoryIds);
+    }
+    whereArguments
+      ..add(pageSize)
+      ..add(offset);
+
+    final rows = await db.rawQuery(
+      '''SELECT singleTransaction.*, category.icon AS category_icon,
+      category.color AS category_color, category.id AS category_id,
+      category.name AS category_name
+      FROM singleTransaction
+      JOIN category ON category.id = singleTransaction.category_id
+      WHERE ${whereClauses.join(' AND ')}
+      ORDER BY singleTransaction.date ASC, singleTransaction.id ASC
+      LIMIT ? OFFSET ?
+      ''',
+      whereArguments,
+    );
+
+    final transactions = <SingleTransaction>[];
+    for (final row in rows) {
+      transactions.add(await _mapToSingleTransaction(row, fullAccountList));
+    }
+    return transactions;
+  }
+
   Future<List<SingleTransaction>> getFilteredTransactionsByMonth({
     required DateTime inMonth,
     List<Account>? accounts,

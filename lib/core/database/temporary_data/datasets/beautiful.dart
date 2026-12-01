@@ -238,7 +238,7 @@ class BeautifulDataset extends DemoDataset {
     int currentId = 1;
 
     /// duration subtracted from now, the transactions will generate to
-    Duration generationTime = Duration(days: 365);
+    Duration generationTime = Duration(days: 1065);
 
     void addTransaction({
       required String title,

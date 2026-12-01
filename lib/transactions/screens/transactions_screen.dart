@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math' as math;
+
 import 'package:badges/badges.dart' as badges;
 import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/categories/picker/category_picker.dart';
@@ -9,6 +13,7 @@ import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
 import 'package:budgetiser/transactions/widgets/transaction_item.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -31,14 +36,48 @@ class TransactionsScreen extends StatefulWidget {
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  final ScrollController _transactionScrollController = ScrollController();
+  final _transactionPageCache = _TransactionPageCache();
   List<Account> _currentFilterAccounts = [];
   List<TransactionCategory> _currentFilterCategories = [];
+  TransactionModel? _observedTransactionModel;
+  AccountModel? _observedAccountModel;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final transactionModel = context.read<TransactionModel>();
+    final accountModel = context.read<AccountModel>();
+    if (!identical(_observedTransactionModel, transactionModel)) {
+      _observedTransactionModel?.removeListener(_onModelsChanged);
+      _observedTransactionModel = transactionModel
+        ..addListener(_onModelsChanged);
+    }
+    if (!identical(_observedAccountModel, accountModel)) {
+      _observedAccountModel?.removeListener(_onModelsChanged);
+      _observedAccountModel = accountModel..addListener(_onModelsChanged);
+    }
+  }
+
+  void _onModelsChanged() {
+    _transactionPageCache.clear();
+  }
+
+  @override
+  void dispose() {
+    _observedTransactionModel?.removeListener(_onModelsChanged);
+    _observedAccountModel?.removeListener(_onModelsChanged);
+    _transactionScrollController.dispose();
+    _transactionPageCache.dispose();
+    super.dispose();
+  }
 
   void _showAccountFilter() {
     showDialog<void>(
       context: context,
       builder: (context) => AccountMultiPicker(
         onAccountsPickedCallback: (selected) {
+          _transactionPageCache.clear();
           setState(() {
             _currentFilterAccounts = selected;
           });
@@ -53,6 +92,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       context: context,
       builder: (context) => CategoryPicker.multi(
         onCategoryPickedCallbackMulti: (selected) {
+          _transactionPageCache.clear();
           setState(() {
             _currentFilterCategories = selected;
           });
@@ -117,17 +157,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void didUpdateWidget(covariant TransactionsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(
+    final accountsChanged = !identical(
       oldWidget.initialAccountsFilter,
       widget.initialAccountsFilter,
-    )) {
-      _currentFilterAccounts = widget.initialAccountsFilter ?? [];
-    }
-    if (!identical(
+    );
+    final categoriesChanged = !identical(
       oldWidget.initialCategoriesFilter,
       widget.initialCategoriesFilter,
-    )) {
+    );
+    if (accountsChanged) {
+      _currentFilterAccounts = widget.initialAccountsFilter ?? [];
+    }
+    if (categoriesChanged) {
       _currentFilterCategories = widget.initialCategoriesFilter ?? [];
+    }
+    if (accountsChanged || categoriesChanged) {
+      _transactionPageCache.clear();
     }
   }
 
@@ -145,8 +190,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               return Text('Error: ${accountSnapshot.error}');
             }
 
-            return FutureBuilder<Map<String, int>>(
-              future: transactionModel.getMonthlyCount(
+            return FutureBuilder<Map<String, Map<String, int>>>(
+              future: transactionModel.getMonthlyDayCounts(
                 accounts: _currentFilterAccounts,
                 categories: _currentFilterCategories,
               ),
@@ -206,158 +251,762 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Widget _screenContent(
-    Map<String, int> monthCounts,
+    Map<String, Map<String, int>> monthDayCounts,
     List<Account> fullAccountList,
     TransactionModel transactionModel,
   ) {
     final slivers = <Widget>[];
-    final months = monthCounts.keys.toList()..sort((a, b) => b.compareTo(a));
+    final months = monthDayCounts.keys.toList()..sort((a, b) => b.compareTo(a));
 
     for (final monthKey in months) {
       final parts = monthKey.split('-');
       final month = DateTime(int.parse(parts[0]), int.parse(parts[1]));
-      slivers.add(
-        SliverMainAxisGroup(
-          slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _MonthHeaderDelegate(DateFormat.yMMMM().format(month)),
-            ),
-            SliverLayoutBuilder(
-              builder: (context, constraints) => _LazyMonthTransactions(
-                key: ValueKey(monthKey),
-                month: month,
+      final days = monthDayCounts[monthKey]!.entries.toList()
+        ..sort((a, b) => b.key.compareTo(a.key));
+      var transactionCount = 0;
+      final daySections = <_TransactionDaySection>[];
+      for (final day in days) {
+        daySections.add(
+          _TransactionDaySection(
+            date: DateTime.parse(day.key),
+            label: day.key,
+            count: day.value,
+            startIndex: transactionCount,
+          ),
+        );
+        transactionCount += day.value;
+      }
+      final monthSlivers = <Widget>[
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _MonthHeaderDelegate(DateFormat.yMMMM().format(month)),
+        ),
+        SliverFixedExtentList(
+          itemExtent: _TransactionTimelineLayout.transactionRowExtent,
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final dayIndex = _daySectionIndexForTransaction(
+                daySections,
+                index,
+              );
+              final day = daySections[dayIndex];
+              final dayTransactionIndex = index - day.startIndex;
+              return _PagedTransactionCell(
+                key: ValueKey('${day.label}-$dayTransactionIndex'),
+                date: day.date,
+                transactionCount: day.count,
+                transactionIndex: dayTransactionIndex,
+                dayLabel: dayTransactionIndex == 0 ? day.label : null,
                 transactionModel: transactionModel,
                 fullAccountList: fullAccountList,
                 accountsFilter: _currentFilterAccounts,
                 categoriesFilter: _currentFilterCategories,
-              ),
-            ),
-          ],
+                pageCache: _transactionPageCache,
+              );
+            },
+            childCount: transactionCount,
+          ),
+        ),
+      ];
+
+      slivers.add(
+        SliverMainAxisGroup(
+          slivers: monthSlivers,
         ),
       );
     }
 
-    return CustomScrollView(
-      slivers: [
-        ...slivers,
-        const SliverToBoxAdapter(child: SizedBox(height: 100)),
+    return Row(
+      children: [
+        Expanded(
+          child: CustomScrollView(
+            controller: _transactionScrollController,
+            slivers: [
+              ...slivers,
+              const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            ],
+          ),
+        ),
+        _MonthScrollbar(
+          controller: _transactionScrollController,
+          monthDayCounts: monthDayCounts,
+        ),
       ],
     );
   }
 }
 
-class _LazyMonthTransactions extends StatefulWidget {
-  const _LazyMonthTransactions({
-    super.key,
-    required this.month,
-    required this.transactionModel,
-    required this.fullAccountList,
-    required this.accountsFilter,
-    required this.categoriesFilter,
+class _MonthScrollbar extends StatefulWidget {
+  const _MonthScrollbar({
+    required this.controller,
+    required this.monthDayCounts,
   });
 
-  final DateTime month;
-  final TransactionModel transactionModel;
-  final List<Account> fullAccountList;
-  final List<Account> accountsFilter;
-  final List<TransactionCategory> categoriesFilter;
+  final ScrollController controller;
+  final Map<String, Map<String, int>> monthDayCounts;
 
   @override
-  State<_LazyMonthTransactions> createState() => _LazyMonthTransactionsState();
+  State<_MonthScrollbar> createState() => _MonthScrollbarState();
 }
 
-class _LazyMonthTransactionsState extends State<_LazyMonthTransactions> {
-  late Future<List<SingleTransaction>> _transactionsFuture;
-  List<Object>? _rows;
+class _MonthScrollbarState extends State<_MonthScrollbar>
+    with SingleTickerProviderStateMixin {
+  String? _activeSectionKey;
+  double _dragFraction = 0;
+  bool _isDragging = false;
+  Timer? _hideInteractionTimer;
+  late final AnimationController _interactionController;
 
   @override
   void initState() {
     super.initState();
-    _loadTransactions();
+    _interactionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      reverseDuration: const Duration(milliseconds: 220),
+    );
   }
 
   @override
-  void didUpdateWidget(covariant _LazyMonthTransactions oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.month != widget.month ||
-        oldWidget.transactionModel != widget.transactionModel ||
-        !identical(oldWidget.accountsFilter, widget.accountsFilter) ||
-        !identical(oldWidget.categoriesFilter, widget.categoriesFilter)) {
-      _loadTransactions();
-      _rows = null;
+  void dispose() {
+    _hideInteractionTimer?.cancel();
+    _interactionController.dispose();
+    super.dispose();
+  }
+
+  List<MapEntry<String, Map<String, int>>> get _months =>
+      widget.monthDayCounts.entries.toList()
+        ..sort((first, second) => second.key.compareTo(first.key));
+
+  double _monthExtent(MapEntry<String, Map<String, int>> month) =>
+      _TransactionTimelineLayout.monthHeaderExtent +
+      month.value.values.fold(0, (total, count) => total + count) *
+          _TransactionTimelineLayout.transactionRowExtent;
+
+  List<double> get _monthExtents => _months.map(_monthExtent).toList();
+
+  _ScrollbarGrouping get _grouping {
+    if (_months.length <= 15) {
+      return _ScrollbarGrouping.month;
+    }
+    if (_months.length <= 48) {
+      return _ScrollbarGrouping.quarter;
+    }
+    return _ScrollbarGrouping.year;
+  }
+
+  List<_ScrollbarPeriod> get _periods {
+    final months = _months;
+    final extents = _monthExtents;
+    final periods = <_ScrollbarPeriod>[];
+    for (var index = 0; index < months.length; index++) {
+      final date = DateTime.parse('${months[index].key}-01');
+      final grouping = _grouping;
+      final isRecentMonth = index < 3;
+      final quarter = ((date.month - 1) ~/ 3) + 1;
+      final key = isRecentMonth || grouping == _ScrollbarGrouping.month
+          ? months[index].key
+          : grouping == _ScrollbarGrouping.quarter
+              ? '${date.year}-Q$quarter'
+              : date.year.toString();
+      final label = isRecentMonth || grouping == _ScrollbarGrouping.month
+          ? DateFormat.yMMMM().format(date)
+          : grouping == _ScrollbarGrouping.quarter
+              ? 'Q$quarter ${date.year}'
+              : date.year.toString();
+      final trackExtent = extents[index] * (isRecentMonth ? 3 : 1);
+
+      if (periods.isNotEmpty && periods.last.key == key) {
+        periods.last.monthCount++;
+        periods.last.extent += extents[index];
+        periods.last.trackExtent += trackExtent;
+      } else {
+        periods.add(
+          _ScrollbarPeriod(
+            key: key,
+            label: label,
+            firstMonthIndex: index,
+            extent: extents[index],
+            trackExtent: trackExtent,
+          ),
+        );
+      }
+    }
+    return periods;
+  }
+
+  double get _contentExtent =>
+      100 +
+      _monthExtents.fold(0.0, (total, monthExtent) => total + monthExtent);
+
+  double get _trackExtent =>
+      100 + _periods.fold(0.0, (total, period) => total + period.trackExtent);
+
+  _ScrollbarCoordinate _coordinateAt(double fraction) {
+    final periods = _periods;
+    var remainingTrackExtent = fraction * _trackExtent;
+    var contentOffset = 0.0;
+    for (var periodIndex = 0; periodIndex < periods.length; periodIndex++) {
+      final period = periods[periodIndex];
+      if (remainingTrackExtent <= period.trackExtent ||
+          periodIndex == periods.length - 1) {
+        final localFraction = period.trackExtent == 0
+            ? 0.0
+            : (remainingTrackExtent / period.trackExtent)
+                .clamp(0.0, 1.0)
+                .toDouble();
+        final localContentOffset = localFraction * period.extent;
+        return _ScrollbarCoordinate(
+          periodIndex: periodIndex,
+          contentOffset: contentOffset + localContentOffset,
+        );
+      }
+      remainingTrackExtent -= period.trackExtent;
+      contentOffset += period.extent;
+    }
+
+    final lastPeriodIndex = periods.length - 1;
+    return _ScrollbarCoordinate(
+      periodIndex: lastPeriodIndex,
+      contentOffset: _contentExtent,
+    );
+  }
+
+  double _trackFractionAtContentOffset(double contentOffset) {
+    final periods = _periods;
+    var remainingContentExtent = contentOffset.clamp(0.0, _contentExtent);
+    var trackOffset = 0.0;
+    for (final period in periods) {
+      if (remainingContentExtent <= period.extent) {
+        final localFraction =
+            period.extent == 0 ? 0.0 : remainingContentExtent / period.extent;
+        return ((trackOffset + localFraction * period.trackExtent) /
+                _trackExtent)
+            .clamp(0.0, 1.0)
+            .toDouble();
+      }
+      remainingContentExtent -= period.extent;
+      trackOffset += period.trackExtent;
+    }
+    return ((trackOffset + remainingContentExtent) / _trackExtent)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  double get _scrollFraction {
+    if (!widget.controller.hasClients) {
+      return 0;
+    }
+    final position = widget.controller.position;
+    if (!position.hasContentDimensions || position.maxScrollExtent == 0) {
+      return 0;
+    }
+    if (_isDragging) {
+      return _dragFraction;
+    }
+    final contentOffset =
+        (position.pixels / position.maxScrollExtent) * _contentExtent;
+    return _trackFractionAtContentOffset(contentOffset);
+  }
+
+  void _updateFromGlobalPosition(Offset globalPosition) {
+    final renderBox = context.findRenderObject()! as RenderBox;
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final fraction =
+        (localPosition.dy / renderBox.size.height).clamp(0.0, 1.0).toDouble();
+    final coordinate = _coordinateAt(fraction);
+    final period = _periods[coordinate.periodIndex];
+
+    if (_activeSectionKey != period.key) {
+      unawaited(HapticFeedback.selectionClick());
+      setState(() => _activeSectionKey = period.key);
+    }
+    if (_dragFraction != fraction) {
+      setState(() => _dragFraction = fraction);
+    }
+
+    if (widget.controller.hasClients) {
+      final position = widget.controller.position;
+      if (position.hasContentDimensions) {
+        final target = (coordinate.contentOffset / _contentExtent) *
+            position.maxScrollExtent;
+        widget.controller.jumpTo(
+          target.clamp(0.0, position.maxScrollExtent).toDouble(),
+        );
+      }
     }
   }
 
-  void _loadTransactions() {
-    _transactionsFuture =
-        widget.transactionModel.getFilteredTransactionsByMonth(
-      inMonth: widget.month,
-      fullAccountList: widget.fullAccountList,
-      accounts: widget.accountsFilter,
-      categories: widget.categoriesFilter,
-    );
+  void _showMonthTrackBriefly() {
+    _hideInteractionTimer?.cancel();
+    setState(() => _isDragging = true);
+    _interactionController.forward();
+    _hideInteractionTimer = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) {
+        setState(() => _isDragging = false);
+        _interactionController.reverse();
+      }
+    });
+  }
+
+  double _thumbExtentFraction(double viewportExtent) {
+    return _contentExtent == 0
+        ? 1
+        : (viewportExtent / _contentExtent).clamp(0.0, 1.0).toDouble();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<SingleTransaction>>(
-      future: _transactionsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SliverToBoxAdapter(
-            child: SizedBox(
-              height: 64,
-              child: Center(child: CircularProgressIndicator()),
+    return SizedBox(
+      width: 16,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              _showMonthTrackBriefly();
+              _updateFromGlobalPosition(details.globalPosition);
+            },
+            onVerticalDragStart: (details) {
+              _hideInteractionTimer?.cancel();
+              setState(() => _isDragging = true);
+              _interactionController.forward();
+              _updateFromGlobalPosition(details.globalPosition);
+            },
+            onVerticalDragUpdate: (details) =>
+                _updateFromGlobalPosition(details.globalPosition),
+            onVerticalDragEnd: (_) {
+              _hideInteractionTimer?.cancel();
+              setState(() => _isDragging = false);
+              _interactionController.reverse();
+            },
+            onVerticalDragCancel: () {
+              _hideInteractionTimer?.cancel();
+              setState(() => _isDragging = false);
+              _interactionController.reverse();
+            },
+            child: AnimatedBuilder(
+              animation: Listenable.merge([
+                widget.controller,
+                _interactionController,
+              ]),
+              builder: (context, child) {
+                final scrollFraction = _scrollFraction;
+                final interactionProgress = _interactionController.value;
+                final coordinate = _coordinateAt(scrollFraction);
+                final periods = _periods;
+                final activeIndex = coordinate.periodIndex;
+                final activePeriod = periods[activeIndex];
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: Size(16, constraints.maxHeight),
+                      painter: _MonthScrollbarPainter(
+                        sectionTrackExtents: periods
+                            .map((period) => period.trackExtent)
+                            .toList(),
+                        trackExtent: _trackExtent,
+                        scrollFraction: scrollFraction,
+                        activeIndex: activeIndex,
+                        thumbExtentFraction:
+                            _thumbExtentFraction(constraints.maxHeight),
+                        interactionProgress: interactionProgress,
+                        colorScheme: Theme.of(context).colorScheme,
+                      ),
+                    ),
+                    Positioned(
+                      right: 40,
+                      top: (_dragFraction * (constraints.maxHeight - 32))
+                          .clamp(0.0, constraints.maxHeight - 32),
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: interactionProgress,
+                          child: Transform.scale(
+                            scale: 0.96 + 0.04 * interactionProgress,
+                            alignment: Alignment.centerRight,
+                            child: Material(
+                              elevation: 3,
+                              borderRadius: BorderRadius.circular(4),
+                              color: Theme.of(context).colorScheme.surface,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  activePeriod.label,
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           );
-        }
-        if (snapshot.hasError) {
-          return SliverToBoxAdapter(
-            child: Text('Error: ${snapshot.error}'),
-          );
-        }
-        if (snapshot.data!.isEmpty) {
-          return const SliverToBoxAdapter(child: SizedBox.shrink());
-        }
+        },
+      ),
+    );
+  }
+}
 
-        final rows = _rows ??= _buildRows(snapshot.data!);
-        return SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final row = rows[index];
-              if (row is String) {
-                return Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    row,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                );
-              }
-              return TransactionItem(
-                transactionData: row as SingleTransaction,
-              );
-            },
-            childCount: rows.length,
+enum _ScrollbarGrouping { month, quarter, year }
+
+class _ScrollbarPeriod {
+  _ScrollbarPeriod({
+    required this.key,
+    required this.label,
+    required this.firstMonthIndex,
+    required this.extent,
+    required this.trackExtent,
+  });
+
+  final String key;
+  final String label;
+  final int firstMonthIndex;
+  int monthCount = 1;
+  double extent;
+  double trackExtent;
+}
+
+class _ScrollbarCoordinate {
+  const _ScrollbarCoordinate({
+    required this.periodIndex,
+    required this.contentOffset,
+  });
+
+  final int periodIndex;
+  final double contentOffset;
+}
+
+class _MonthScrollbarPainter extends CustomPainter {
+  const _MonthScrollbarPainter({
+    required this.sectionTrackExtents,
+    required this.trackExtent,
+    required this.scrollFraction,
+    required this.activeIndex,
+    required this.thumbExtentFraction,
+    required this.interactionProgress,
+    required this.colorScheme,
+  });
+
+  final List<double> sectionTrackExtents;
+  final double trackExtent;
+  final double scrollFraction;
+  final int activeIndex;
+  final double thumbExtentFraction;
+  final double interactionProgress;
+  final ColorScheme colorScheme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerX = size.width - 6;
+    if (interactionProgress > 0) {
+      final trackRect = Rect.fromCenter(
+        center: Offset(centerX, size.height / 2),
+        width: 4,
+        height: size.height,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(2)),
+        Paint()
+          ..color = colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.65 * interactionProgress,
           ),
+      );
+
+      if (activeIndex >= 0 && activeIndex < sectionTrackExtents.length) {
+        var startWeight = 0.0;
+        for (var index = 0; index < activeIndex; index++) {
+          startWeight += sectionTrackExtents[index];
+        }
+        final startY = trackExtent == 0
+            ? 0.0
+            : (size.height * startWeight / trackExtent)
+                .clamp(0.0, size.height)
+                .toDouble();
+        final endY = trackExtent == 0
+            ? size.height
+            : (size.height *
+                    (startWeight + sectionTrackExtents[activeIndex]) /
+                    trackExtent)
+                .clamp(0.0, size.height)
+                .toDouble();
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(centerX - 2, startY, centerX + 2, endY),
+            const Radius.circular(2),
+          ),
+          Paint()
+            ..color = colorScheme.primary.withValues(
+              alpha: 0.35 * interactionProgress,
+            ),
         );
-      },
+      }
+
+      var accumulatedWeight = 0.0;
+      for (var index = 0; index < sectionTrackExtents.length - 1; index++) {
+        accumulatedWeight += sectionTrackExtents[index];
+        final y = trackExtent == 0
+            ? 0.0
+            : (size.height * accumulatedWeight / trackExtent)
+                .clamp(0.0, size.height)
+                .toDouble();
+        canvas.drawLine(
+          Offset(centerX - 5, y),
+          Offset(centerX + 5, y),
+          Paint()
+            ..color = colorScheme.onSurfaceVariant.withValues(
+              alpha: interactionProgress,
+            )
+            ..strokeWidth = 1,
+        );
+      }
+    }
+
+    final thumbHeight = math
+        .min(
+          size.height,
+          math.max(18.0, size.height * thumbExtentFraction),
+        )
+        .toDouble();
+    final thumbY =
+        thumbHeight / 2 + (size.height - thumbHeight) * scrollFraction;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(centerX, thumbY),
+          width: 4 + 6 * interactionProgress,
+          height: thumbHeight,
+        ),
+        const Radius.circular(7),
+      ),
+      Paint()
+        ..color = Color.lerp(
+          colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          colorScheme.primary,
+          interactionProgress,
+        )!,
     );
   }
 
-  List<Object> _buildRows(List<SingleTransaction> transactions) {
-    final rows = <Object>[];
-    String? previousDay;
-    for (final transaction in transactions) {
-      final day = DateFormat('yyyy-MM-dd').format(transaction.date);
-      if (day != previousDay) {
-        rows.add(day);
-        previousDay = day;
-      }
-      rows.add(transaction);
+  @override
+  bool shouldRepaint(covariant _MonthScrollbarPainter oldDelegate) =>
+      trackExtent != oldDelegate.trackExtent ||
+      scrollFraction != oldDelegate.scrollFraction ||
+      activeIndex != oldDelegate.activeIndex ||
+      thumbExtentFraction != oldDelegate.thumbExtentFraction ||
+      interactionProgress != oldDelegate.interactionProgress ||
+      sectionTrackExtents != oldDelegate.sectionTrackExtents ||
+      colorScheme != oldDelegate.colorScheme;
+}
+
+class _TransactionTimelineLayout {
+  static const double monthHeaderExtent = 48;
+  static const double transactionRowExtent = 84;
+  static const int pageSize = 64;
+}
+
+class _TransactionDaySection {
+  const _TransactionDaySection({
+    required this.date,
+    required this.label,
+    required this.count,
+    required this.startIndex,
+  });
+
+  final DateTime date;
+  final String label;
+  final int count;
+  final int startIndex;
+}
+
+int _daySectionIndexForTransaction(
+  List<_TransactionDaySection> days,
+  int transactionIndex,
+) {
+  var low = 0;
+  var high = days.length - 1;
+  while (low <= high) {
+    final middle = (low + high) ~/ 2;
+    final day = days[middle];
+    if (transactionIndex < day.startIndex) {
+      high = middle - 1;
+    } else if (transactionIndex >= day.startIndex + day.count) {
+      low = middle + 1;
+    } else {
+      return middle;
     }
-    return rows;
+  }
+  return days.length - 1;
+}
+
+class _TransactionPageCache extends ChangeNotifier {
+  static const int _maxCachedPages = 6;
+
+  final LinkedHashMap<String, Future<List<SingleTransaction>>> _pages =
+      LinkedHashMap();
+
+  Future<List<SingleTransaction>> loadPage({
+    required DateTime date,
+    required int pageIndex,
+    required TransactionModel transactionModel,
+    required List<Account> fullAccountList,
+    required List<Account> accountsFilter,
+    required List<TransactionCategory> categoriesFilter,
+  }) {
+    final dayKey = DateFormat('yyyy-MM-dd').format(date);
+    final accountsKey = accountsFilter.map((account) => account.id).join(',');
+    final categoriesKey =
+        categoriesFilter.map((category) => category.id).join(',');
+    final key = '$dayKey:$pageIndex:$accountsKey:$categoriesKey';
+    final cached = _pages.remove(key);
+    if (cached != null) {
+      _pages[key] = cached;
+      return cached;
+    }
+
+    final future = transactionModel.getFilteredTransactionsByDayPage(
+      day: date,
+      pageSize: _TransactionTimelineLayout.pageSize,
+      offset: pageIndex * _TransactionTimelineLayout.pageSize,
+      fullAccountList: fullAccountList,
+      accounts: accountsFilter,
+      categories: categoriesFilter,
+    );
+    _pages[key] = future;
+    while (_pages.length > _maxCachedPages) {
+      _pages.remove(_pages.keys.first);
+    }
+    return future;
+  }
+
+  void clear() {
+    _pages.clear();
+    notifyListeners();
+  }
+
+  void retryPage({
+    required DateTime date,
+    required int pageIndex,
+    required List<Account> accountsFilter,
+    required List<TransactionCategory> categoriesFilter,
+  }) {
+    final dayKey = DateFormat('yyyy-MM-dd').format(date);
+    final accountsKey = accountsFilter.map((account) => account.id).join(',');
+    final categoriesKey =
+        categoriesFilter.map((category) => category.id).join(',');
+    _pages.remove('$dayKey:$pageIndex:$accountsKey:$categoriesKey');
+    notifyListeners();
+  }
+}
+
+class _PagedTransactionCell extends StatelessWidget {
+  const _PagedTransactionCell({
+    super.key,
+    required this.date,
+    required this.transactionCount,
+    required this.transactionIndex,
+    this.dayLabel,
+    required this.transactionModel,
+    required this.fullAccountList,
+    required this.accountsFilter,
+    required this.categoriesFilter,
+    required this.pageCache,
+  });
+
+  final DateTime date;
+  final int transactionCount;
+  final int transactionIndex;
+  final String? dayLabel;
+  final TransactionModel transactionModel;
+  final List<Account> fullAccountList;
+  final List<Account> accountsFilter;
+  final List<TransactionCategory> categoriesFilter;
+  final _TransactionPageCache pageCache;
+
+  @override
+  Widget build(BuildContext context) {
+    final pageIndex = transactionIndex ~/ _TransactionTimelineLayout.pageSize;
+    final rowIndex = transactionIndex % _TransactionTimelineLayout.pageSize;
+    if (rowIndex < 8 && pageIndex > 0) {
+      unawaited(_prefetchPage(pageIndex - 1));
+    }
+    if (rowIndex >= _TransactionTimelineLayout.pageSize - 8 &&
+        (pageIndex + 1) * _TransactionTimelineLayout.pageSize <
+            transactionCount) {
+      unawaited(_prefetchPage(pageIndex + 1));
+    }
+    return AnimatedBuilder(
+      animation: pageCache,
+      builder: (context, child) => FutureBuilder<List<SingleTransaction>>(
+        future: pageCache.loadPage(
+          date: date,
+          pageIndex: pageIndex,
+          transactionModel: transactionModel,
+          fullAccountList: fullAccountList,
+          accountsFilter: accountsFilter,
+          categoriesFilter: categoriesFilter,
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return rowIndex == 0
+                ? const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const SizedBox.expand();
+          }
+          if (snapshot.hasError) {
+            return rowIndex == 0
+                ? Center(
+                    child: TextButton.icon(
+                      onPressed: () => pageCache.retryPage(
+                        date: date,
+                        pageIndex: pageIndex,
+                        accountsFilter: accountsFilter,
+                        categoriesFilter: categoriesFilter,
+                      ),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  )
+                : const SizedBox.expand();
+          }
+          if (rowIndex >= snapshot.data!.length) {
+            return const SizedBox.expand();
+          }
+          return TransactionItem(
+            transactionData: snapshot.data![rowIndex],
+            dayLabel: dayLabel,
+          );
+        },
+      ),
+    );
+  }
+
+  Future<List<SingleTransaction>> _loadPage(int pageIndex) {
+    return pageCache.loadPage(
+      date: date,
+      pageIndex: pageIndex,
+      transactionModel: transactionModel,
+      fullAccountList: fullAccountList,
+      accountsFilter: accountsFilter,
+      categoriesFilter: categoriesFilter,
+    );
+  }
+
+  Future<void> _prefetchPage(int pageIndex) async {
+    try {
+      await _loadPage(pageIndex);
+    } catch (_) {
+      // The visible page builder will surface and offer retry for this page.
+    }
   }
 }
 
@@ -367,10 +1016,10 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String title;
 
   @override
-  double get minExtent => 48;
+  double get minExtent => _TransactionTimelineLayout.monthHeaderExtent;
 
   @override
-  double get maxExtent => 48;
+  double get maxExtent => _TransactionTimelineLayout.monthHeaderExtent;
 
   @override
   Widget build(
