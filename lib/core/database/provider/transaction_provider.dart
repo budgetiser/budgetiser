@@ -330,21 +330,13 @@ class TransactionModel extends ChangeNotifier {
       ..start('get filter by month ${dateAsYYYYMM(inMonth)}');
     final db = await DatabaseHelper.instance.database;
 
-    String? categoryFilter;
-    if (categories != null) {
-      categoryFilter = categories.fold(
-        null,
-        (previousValue, element) => '$previousValue, ${element.id.toString()}',
-      );
-    }
-
-    String? accountFilter;
-    if (accounts != null) {
-      accountFilter = accounts.fold(
-        null,
-        (previousValue, element) => '$previousValue, ${element.id.toString()}',
-      );
-    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    final categoryFilter = categoryIds == null || categoryIds.isEmpty
+        ? null
+        : categoryIds.join(', ');
+    final accountIds = accounts?.map((account) => account.id).toList();
+    final accountFilter =
+        accountIds == null || accountIds.isEmpty ? null : accountIds.join(', ');
 
     timelineTask.start('sql');
     List<Map<String, dynamic>> mapSingle = await db.rawQuery(
@@ -359,7 +351,6 @@ class TransactionModel extends ChangeNotifier {
       AND date >= ? AND date <= ?
       ${accountFilter != null ? "AND (account1_id IN ($accountFilter) OR account2_id IN ($accountFilter))" : ""}
       ${categoryFilter != null ? "AND category_id IN ($categoryFilter)" : ""}
-      
       ''',
       [
         firstOfMonth(inMonth).millisecondsSinceEpoch,
@@ -380,7 +371,10 @@ class TransactionModel extends ChangeNotifier {
       ..finish()
       ..start('sorting');
     transactions.sort((a, b) {
-      return b.date.compareTo(a.date);
+      final aDay = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDay = DateTime(b.date.year, b.date.month, b.date.day);
+      final dayOrder = bDay.compareTo(aDay);
+      return dayOrder == 0 ? a.date.compareTo(b.date) : dayOrder;
     });
     timelineTask
       ..finish()
