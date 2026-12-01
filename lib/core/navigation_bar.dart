@@ -297,10 +297,12 @@ class _NavBarState extends State<NavBar> {
           BottomNavigationBarItem(
             icon: Icon(Icons.home),
             label: 'Home',
+            tooltip: 'Home',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.manage_accounts),
             label: 'Manage',
+            tooltip: 'Manage',
           ),
           BottomNavigationBarItem(
             icon: Container(
@@ -322,10 +324,12 @@ class _NavBarState extends State<NavBar> {
           BottomNavigationBarItem(
             icon: Icon(Icons.swap_horiz),
             label: 'Transactions',
+            tooltip: 'Transactions',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.bar_chart),
             label: 'Analyze',
+            tooltip: 'Analyze',
           ),
         ],
         type: BottomNavigationBarType.fixed,

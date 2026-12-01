@@ -32,14 +32,14 @@ class BudgetScreen extends StatelessWidget {
                 child: CircularProgressIndicator(),
               );
             }
+            if (snapshot.hasError) {
+              return const Text('Oops!');
+            }
             if (snapshot.data!.isEmpty) {
               return EmptyScreen(
                 onPressed: const BudgetForm(),
                 type: 'budget',
               );
-            }
-            if (snapshot.hasError) {
-              return const Text('Oops!');
             }
             return _screenContent(snapshot.data!);
           },

@@ -113,6 +113,7 @@ class _TransactionFormState extends State<TransactionForm> {
       selectedCategory = await recentlyUsedCategory.getLastUsed();
     }
     final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _prefixButtonVisible = preferences.getBool('key-prefix-button-active') ??
           _prefixButtonVisible;

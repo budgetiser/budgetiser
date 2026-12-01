@@ -87,11 +87,15 @@ class AccountItem extends StatelessWidget {
                           if (wasCreated == true) onAccountChanged?.call();
                         });
                       },
-                      child: Icon(
-                        Icons.arrow_upward,
-                        semanticLabel: 'Deposit to ${accountData.name}',
-                        size: 48,
-                        color: Colors.green,
+                      child: Semantics(
+                        button: true,
+                        label: 'Deposit to ${accountData.name}',
+                        child: Icon(
+                          Icons.arrow_upward,
+                          semanticLabel: 'Deposit to ${accountData.name}',
+                          size: 48,
+                          color: Colors.green,
+                        ),
                       ),
                     ),
                     InkWell(
@@ -110,11 +114,15 @@ class AccountItem extends StatelessWidget {
                           if (wasCreated == true) onAccountChanged?.call();
                         });
                       },
-                      child: Icon(
-                        Icons.arrow_downward,
-                        semanticLabel: 'Withdraw from ${accountData.name}',
-                        size: 48,
-                        color: Colors.red,
+                      child: Semantics(
+                        button: true,
+                        label: 'Withdraw from ${accountData.name}',
+                        child: Icon(
+                          Icons.arrow_downward,
+                          semanticLabel: 'Withdraw from ${accountData.name}',
+                          size: 48,
+                          color: Colors.red,
+                        ),
                       ),
                     ),
                   ],
