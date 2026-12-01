@@ -1,6 +1,7 @@
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
+import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/transactions/widgets/transaction_item.dart';
 import 'package:grouped_list/grouped_list.dart';
@@ -39,8 +40,8 @@ class TransactionExpansionTile extends StatelessWidget {
       initiallyExpanded: initiallyExpanded,
       controller: ExpansibleController(),
       children: [
-        Consumer<TransactionModel>(
-          builder: (context, model, child) {
+        Consumer2<TransactionModel, CategoryModel>(
+          builder: (context, model, categoryModel, child) {
             return FutureBuilder<List<SingleTransaction>>(
               future: _future(model),
               builder: (context, snapshot) {

@@ -17,3 +17,4 @@
 build/
 /android/app/.cxx
 android/.kotlin/sessions/
+.widget_preview/

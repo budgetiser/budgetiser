@@ -8,7 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AccountBarChartScreen extends StatefulWidget {
-  const AccountBarChartScreen({super.key});
+  const AccountBarChartScreen({
+    super.key,
+    this.onViewTransactions,
+  });
+
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   State<AccountBarChartScreen> createState() => _AccountBarChartScreenState();
@@ -111,6 +116,7 @@ class _AccountBarChartScreenState extends State<AccountBarChartScreen> {
                             builder: (context) => AccountForm(
                               initialAccount: accountsPositiveBalance[
                                   p1.touchedSection!.touchedSectionIndex],
+                              onViewTransactions: widget.onViewTransactions,
                             ),
                           ),
                         );

@@ -5,7 +5,6 @@ import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
-import 'package:budgetiser/core/drawer.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
 import 'package:budgetiser/transactions/widgets/transaction_expansion_tile.dart';
@@ -17,33 +16,94 @@ class TransactionsScreen extends StatefulWidget {
     super.key,
     this.initialAccountsFilter,
     this.initialCategoriesFilter,
+    this.embedded = false,
   });
   static String routeID = 'transactions';
 
   final List<Account>? initialAccountsFilter;
   final List<TransactionCategory>? initialCategoriesFilter;
+  final bool embedded;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
-  final GlobalKey _futureBuilderKey = GlobalKey();
-
   List<Account> _currentFilterAccounts = [];
   List<TransactionCategory> _currentFilterCategories = [];
 
-  List<Account> _accountList =
-      <Account>[]; // used for caching all accounts in order to query the list only one time
+  void _showAccountFilter() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AccountMultiPicker(
+        onAccountsPickedCallback: (selected) {
+          setState(() {
+            _currentFilterAccounts = selected;
+          });
+        },
+        initialValues: _currentFilterAccounts,
+      ),
+    );
+  }
+
+  void _showCategoryFilter() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => CategoryPicker.multi(
+        onCategoryPickedCallbackMulti: (selected) {
+          setState(() {
+            _currentFilterCategories = selected;
+          });
+        },
+        initialValues: _currentFilterCategories,
+      ),
+    );
+  }
+
+  List<Widget> _buildStandaloneAppBarActions() {
+    return [
+      Semantics(
+        label: 'filter by category',
+        child: IconButton(
+          tooltip: 'Filter by category',
+          icon: badges.Badge(
+            badgeContent: Text(
+              _currentFilterCategories.length.toString(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            showBadge: _currentFilterCategories.isNotEmpty,
+            child: const Icon(
+              Icons.filter_alt_sharp,
+              semanticLabel: 'filter by category',
+            ),
+          ),
+          onPressed: _showCategoryFilter,
+        ),
+      ),
+      Semantics(
+        label: 'filter by account',
+        child: IconButton(
+          tooltip: 'Filter by account',
+          icon: badges.Badge(
+            badgeContent: Text(
+              _currentFilterAccounts.length.toString(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            showBadge: _currentFilterAccounts.isNotEmpty,
+            child: const Icon(
+              Icons.account_balance,
+              semanticLabel: 'filter by account',
+            ),
+          ),
+          onPressed: _showAccountFilter,
+        ),
+      ),
+    ];
+  }
 
   @override
   void initState() {
     super.initState();
-
-    Provider.of<AccountModel>(context, listen: false)
-        .getAllAccounts()
-        .then((value) => _accountList = value);
-
     if (widget.initialAccountsFilter != null) {
       _currentFilterAccounts = widget.initialAccountsFilter!;
     }
@@ -53,106 +113,80 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant TransactionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(
+      oldWidget.initialAccountsFilter,
+      widget.initialAccountsFilter,
+    )) {
+      _currentFilterAccounts = widget.initialAccountsFilter ?? [];
+    }
+    if (!identical(
+      oldWidget.initialCategoriesFilter,
+      widget.initialCategoriesFilter,
+    )) {
+      _currentFilterCategories = widget.initialCategoriesFilter ?? [];
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final body = Consumer2<TransactionModel, AccountModel>(
+      builder: (context, transactionModel, accountModel, child) {
+        return FutureBuilder<List<Account>>(
+          future: accountModel.getAllAccounts(),
+          builder: (context, accountSnapshot) {
+            if (accountSnapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (accountSnapshot.hasError) {
+              return Text('Error: ${accountSnapshot.error}');
+            }
+
+            return FutureBuilder<Map<String, int>>(
+              future: transactionModel.getMonthlyCount(
+                accounts: _currentFilterAccounts,
+                categories: _currentFilterCategories,
+              ),
+              builder: (context, transactionSnapshot) {
+                if (transactionSnapshot.connectionState !=
+                    ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                if (transactionSnapshot.hasError) {
+                  return Text('Error: ${transactionSnapshot.error}');
+                }
+                if (transactionSnapshot.data!.isEmpty) {
+                  return EmptyScreen(
+                    onPressed: const TransactionForm(),
+                    type: 'transaction',
+                  );
+                }
+                return _screenContent(
+                  transactionSnapshot.data!,
+                  accountSnapshot.data!,
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+
+    if (widget.embedded) {
+      return body;
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Transactions'),
-        actions: [
-          Semantics(
-            label: 'filter by category',
-            child: IconButton(
-              icon: badges.Badge(
-                badgeContent: Text(
-                  _currentFilterCategories.length.toString(),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                showBadge: _currentFilterCategories.isNotEmpty,
-                child: const Icon(
-                  Icons.filter_alt_sharp,
-                  semanticLabel: 'filter by category',
-                ),
-              ),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (BuildContext context) {
-                    return CategoryPicker.multi(
-                      onCategoryPickedCallbackMulti: (selected) {
-                        setState(() {
-                          _currentFilterCategories = selected;
-                        });
-                      },
-                      initialValues: _currentFilterCategories,
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          Semantics(
-            label: 'filter by account',
-            child: IconButton(
-              icon: badges.Badge(
-                badgeContent: Text(
-                  _currentFilterAccounts.length.toString(),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                showBadge: _currentFilterAccounts.isNotEmpty,
-                child: const Icon(
-                  Icons.account_balance,
-                  semanticLabel: 'filter by account',
-                ),
-              ),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (BuildContext context) {
-                    return AccountMultiPicker(
-                      onAccountsPickedCallback: (selected) {
-                        setState(() {
-                          _currentFilterAccounts = selected;
-                        });
-                      },
-                      initialValues: _currentFilterAccounts,
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+        actions: _buildStandaloneAppBarActions(),
       ),
-      drawer: const CreateDrawer(),
-      body: Consumer<TransactionModel>(
-        builder: (context, model, child) {
-          return FutureBuilder<Map<String, int>>(
-            future: model.getMonthlyCount(
-              accounts: _currentFilterAccounts,
-              categories: _currentFilterCategories,
-            ),
-            key: _futureBuilderKey,
-            builder: (context, snapshot) {
-              if (!snapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
-              if (snapshot.data!.isEmpty) {
-                return EmptyScreen(
-                  onPressed: const TransactionForm(),
-                  type: 'transaction',
-                );
-              }
-              return _screenContent(snapshot.data!, _accountList);
-            },
-          );
-        },
-      ),
+      body: body,
       floatingActionButton: FloatingActionButton(
-        child: const Icon(
-          Icons.add,
-          semanticLabel: 'add transaction',
-        ),
+        tooltip: 'Add transaction',
         onPressed: () {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -160,6 +194,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
           );
         },
+        child: const Icon(
+          Icons.add,
+          semanticLabel: 'add transaction',
+        ),
       ),
     );
   }

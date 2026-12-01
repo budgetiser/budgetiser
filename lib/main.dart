@@ -3,8 +3,8 @@ import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/core/database/provider/budget_provider.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
+import 'package:budgetiser/core/navigation_bar.dart';
 import 'package:budgetiser/core/routes.dart';
-import 'package:budgetiser/home/screens/home_screen.dart';
 import 'package:budgetiser/settings/services/settings_stream.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,15 +31,37 @@ Future<void> main() async {
   );
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.system;
+  int _dynamicColorRefreshKey = 0;
+  bool _refreshDynamicColorsOnResume = false;
 
   @override
   void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SettingsStreamClass.instance.settingsStream.listen(changeAppTheme);
     SettingsStreamClass.instance.pushGetSettingsStream();
+  }
 
-    super.initState();
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _refreshDynamicColorsOnResume = true;
+    } else if (state == AppLifecycleState.resumed &&
+        _refreshDynamicColorsOnResume) {
+      _refreshDynamicColorsOnResume = false;
+      setState(() {
+        _dynamicColorRefreshKey++;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   /// e.g.: MyApp.of(context).changeTheme(ThemeMode.dark);
@@ -61,6 +83,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
+      key: ValueKey(_dynamicColorRefreshKey),
       builder: (lightColorScheme, darkColorScheme) {
         return MaterialApp(
           title: 'Budgetiser',
@@ -80,10 +103,10 @@ class _MyAppState extends State<MyApp> {
           builder: (context, child) => AccessibilityTools(
             checkSemanticLabels: true,
             checkFontOverflows: true,
-            buttonsAlignment: ButtonsAlignment.bottomLeft,
+            buttonsAlignment: ButtonsAlignment.topLeft,
             child: child,
           ),
-          home: const HomeScreen(),
+          home: const NavBar(),
           routes: routes,
         );
       },

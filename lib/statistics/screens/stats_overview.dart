@@ -1,4 +1,4 @@
-import 'package:budgetiser/core/drawer.dart';
+import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/statistics/screens/account_bar_chart/account_bar_chart_screen.dart';
 import 'package:budgetiser/statistics/screens/account_stat/simple_account_stat_screen.dart';
 import 'package:budgetiser/statistics/screens/category_stat/simple_category_stat_screen.dart';
@@ -7,7 +7,12 @@ import 'package:budgetiser/statistics/screens/stat_preview_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StatsOverview extends StatefulWidget {
-  const StatsOverview({super.key});
+  const StatsOverview({
+    super.key,
+    this.onViewTransactions,
+  });
+
+  final ValueChanged<Account>? onViewTransactions;
   static String routeID = 'stats_overview';
 
   @override
@@ -25,74 +30,70 @@ class _StatsOverviewState extends State<StatsOverview> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Stats'),
-      ),
-      drawer: const CreateDrawer(),
-      body: GridView.count(
-        primary: false,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        crossAxisCount: 2,
-        children: [
-          StatPreviewWidget(
-            text: 'Category stats',
-            onTap: () => {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const SimpleCategoryStatScreen(),
+    return GridView.count(
+      primary: false,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      crossAxisCount: 2,
+      children: [
+        StatPreviewWidget(
+          text: 'Category stats',
+          onTap: () => {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const SimpleCategoryStatScreen(),
+              ),
+            ),
+          },
+          child: const Icon(
+            Icons.category,
+            size: 70,
+          ),
+        ),
+        StatPreviewWidget(
+          text: 'Account stats',
+          onTap: () => {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const SimpleAccountStatScreen(),
+              ),
+            ),
+          },
+          child: const Icon(
+            Icons.account_balance,
+            size: 70,
+          ),
+        ),
+        StatPreviewWidget(
+          text: 'Line chart',
+          onTap: () => {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const LineChartStatScreen(),
+              ),
+            ),
+          },
+          child: const Icon(
+            Icons.line_axis_rounded,
+            size: 70,
+          ),
+        ),
+        StatPreviewWidget(
+          text: 'Balance distribution',
+          onTap: () => {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => AccountBarChartScreen(
+                  onViewTransactions: widget.onViewTransactions,
                 ),
               ),
-            },
-            child: const Icon(
-              Icons.category,
-              size: 70,
             ),
+          },
+          child: const Icon(
+            Icons.bar_chart,
+            size: 70,
           ),
-          StatPreviewWidget(
-            text: 'Account stats',
-            onTap: () => {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const SimpleAccountStatScreen(),
-                ),
-              ),
-            },
-            child: const Icon(
-              Icons.account_balance,
-              size: 70,
-            ),
-          ),
-          StatPreviewWidget(
-            text: 'Line chart',
-            onTap: () => {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const LineChartStatScreen(),
-                ),
-              ),
-            },
-            child: const Icon(
-              Icons.line_axis_rounded,
-              size: 70,
-            ),
-          ),
-          StatPreviewWidget(
-            text: 'Balance distribution',
-            onTap: () => {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const AccountBarChartScreen(),
-                ),
-              ),
-            },
-            child: const Icon(
-              Icons.bar_chart,
-              size: 70,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

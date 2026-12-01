@@ -129,21 +129,12 @@ class TransactionModel extends ChangeNotifier {
         ]);
       }
 
-      if (transaction.account2 != null) {
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance - ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account.id],
-        );
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account2!.id],
-        );
-      } else {
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account.id],
-        );
-      }
+      await _applyBalanceDelta(
+        txn,
+        account1ID: transaction.account.id,
+        account2ID: transaction.account2?.id,
+        value: transaction.value,
+      );
     });
 
     if (notify) {
@@ -157,39 +148,92 @@ class TransactionModel extends ChangeNotifier {
   }
 
   Future<void> deleteSingleTransaction(SingleTransaction transaction) async {
-    final db = await DatabaseHelper.instance.database;
-    if (transaction.account2 == null) {
-      await AccountModel().setAccountBalance(
-        transaction.account.id,
-        transaction.account.balance - transaction.value,
-      );
-    } else {
-      await AccountModel().setAccountBalance(
-        transaction.account.id,
-        transaction.account.balance + transaction.value,
-      );
-      await AccountModel().setAccountBalance(
-        transaction.account2!.id,
-        transaction.account2!.balance - transaction.value,
-      );
-    }
+    await deleteSingleTransactionById(transaction.id);
+  }
 
-    await db.delete(
-      'singleTransaction',
-      where: 'id = ?',
-      whereArgs: [transaction.id],
-    );
+  Future<void> deleteSingleTransactionById(int id) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (rows.isEmpty) {
+        throw Exception('Transaction id:$id not found');
+      }
+
+      final oldTransaction = rows.single;
+      await _applyBalanceDelta(
+        txn,
+        account1ID: oldTransaction['account1_id'] as int,
+        account2ID: oldTransaction['account2_id'] as int?,
+        value: -(oldTransaction['value'] as num).toDouble(),
+      );
+      await txn.delete(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
 
     notifyTransactionUpdate();
   }
 
-  Future<void> deleteSingleTransactionById(int id) async {
-    await deleteSingleTransaction(await getOneTransaction(id));
+  Future<void> updateSingleTransaction(SingleTransaction transaction) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
+      if (rows.isEmpty) {
+        throw Exception('Transaction id:${transaction.id} not found');
+      }
+
+      final oldTransaction = rows.single;
+      await _applyBalanceDelta(
+        txn,
+        account1ID: oldTransaction['account1_id'] as int,
+        account2ID: oldTransaction['account2_id'] as int?,
+        value: -((oldTransaction['value'] as num).toDouble()),
+      );
+      await txn.update(
+        'singleTransaction',
+        transaction.toMap(),
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
+      await _applyBalanceDelta(
+        txn,
+        account1ID: transaction.account.id,
+        account2ID: transaction.account2?.id,
+        value: transaction.value,
+      );
+    });
+
+    notifyTransactionUpdate();
+    recentlyUsedAccount.addItem(transaction.account.id.toString());
+    recentlyUsedCategory.addItem(transaction.category.id.toString());
   }
 
-  Future<void> updateSingleTransaction(SingleTransaction transaction) async {
-    await deleteSingleTransactionById(transaction.id);
-    await createSingleTransaction(transaction, notify: false);
+  Future<void> _applyBalanceDelta(
+    DatabaseExecutor db, {
+    required int account1ID,
+    required int? account2ID,
+    required double value,
+  }) async {
+    await db.rawUpdate(
+      'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
+      [account2ID == null ? value : -value, account1ID],
+    );
+    if (account2ID != null) {
+      await db.rawUpdate(
+        'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
+        [value, account2ID],
+      );
+    }
   }
 
   Future<SingleTransaction> getOneTransaction(int id) async {

@@ -3,28 +3,54 @@ import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/balance_text.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
+import 'package:flutter/widget_previews.dart';
 import 'package:material_ui/material_ui.dart';
+
+@Preview(name: 'AccountItem', group: 'account')
+Widget previewAccountItem() {
+  return SizedBox(
+    height: 100,
+    width: 300,
+    child: AccountItem(
+      accountData: Account(
+        id: 1,
+        name: 'Sample Account',
+        balance: 100.0,
+        icon: Icons.ac_unit,
+        color: Colors.blue,
+        description: 'Description of sample account',
+      ),
+    ),
+  );
+}
 
 class AccountItem extends StatelessWidget {
   const AccountItem({
     super.key,
     required this.accountData,
+    this.onAccountChanged,
+    this.onViewTransactions,
   });
 
   final Account accountData;
+  final VoidCallback? onAccountChanged;
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(15),
-      onTap: () => {
-        Navigator.of(context).push(
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        final wasSaved = await navigator.push<bool>(
           MaterialPageRoute(
             builder: (context) => AccountForm(
               initialAccount: accountData,
+              onViewTransactions: onViewTransactions,
             ),
           ),
-        ),
+        );
+        if (wasSaved == true) onAccountChanged?.call();
       },
       child: Container(
         margin: const EdgeInsets.fromLTRB(10, 5, 10, 0),
@@ -47,14 +73,19 @@ class AccountItem extends StatelessWidget {
                   children: [
                     InkWell(
                       onTap: () {
-                        Navigator.of(context).push(
+                        final navigator = Navigator.of(context);
+                        navigator
+                            .push<bool>(
                           MaterialPageRoute(
                             builder: (context) => TransactionForm(
                               initialSelectedAccount: accountData,
                               initialBalance: '',
                             ),
                           ),
-                        );
+                        )
+                            .then((wasCreated) {
+                          if (wasCreated == true) onAccountChanged?.call();
+                        });
                       },
                       child: Icon(
                         Icons.arrow_upward,
@@ -65,14 +96,19 @@ class AccountItem extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: () {
-                        Navigator.of(context).push(
+                        final navigator = Navigator.of(context);
+                        navigator
+                            .push<bool>(
                           MaterialPageRoute(
                             builder: (context) => TransactionForm(
                               initialSelectedAccount: accountData,
                               initialBalance: '-',
                             ),
                           ),
-                        );
+                        )
+                            .then((wasCreated) {
+                          if (wasCreated == true) onAccountChanged?.call();
+                        });
                       },
                       child: Icon(
                         Icons.arrow_downward,

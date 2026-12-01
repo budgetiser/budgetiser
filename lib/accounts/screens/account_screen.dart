@@ -2,46 +2,36 @@ import 'package:budgetiser/accounts/screens/account_form.dart';
 import 'package:budgetiser/accounts/widgets/account_item.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
-import 'package:budgetiser/core/drawer.dart';
+import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
 import 'package:budgetiser/shared/widgets/sort_by.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({
     super.key,
+    this.currentSort = SortedByEnum.numberDescending,
+    this.onViewTransactions,
   });
+
   static String routeID = 'account';
+
+  final SortedByEnum currentSort;
+  final ValueChanged<Account>? onViewTransactions;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  late SortedByEnum currentSort = SortedByEnum.numberDescending;
-
-  @override
-  void initState() {
-    initAsync();
-    super.initState();
-  }
-
-  void initAsync() async {
-    final preferences = await SharedPreferences.getInstance();
-    setState(() {
-      if (preferences.getString('key-account-screen-sorted-by') != null) {
-        currentSort = stringToEnumSortedByEnum(
-          preferences.getString('key-account-screen-sorted-by')!,
-        );
-      }
-    });
+  void _refreshAccountList() {
+    if (mounted) setState(() {});
   }
 
   int sortFunction(Account a, Account b) {
-    switch (currentSort) {
+    switch (widget.currentSort) {
       case SortedByEnum.nameDescending:
         return b.name.compareTo(a.name);
       case SortedByEnum.nameAscending:
@@ -55,50 +45,15 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: appBar(context),
-      drawer: const CreateDrawer(),
-      body: screenContent(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => const AccountForm(),
-            ),
-          );
-        },
-        heroTag: 'create-account',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  AppBar appBar(BuildContext context) {
-    return AppBar(
-      actions: [
-        SortByIconWidget(
-          initialSort: currentSort,
-          onChangedCallback: (value) async {
-            setState(() {
-              currentSort = value;
-            });
-            final preferences = await SharedPreferences.getInstance();
-            preferences.setString(
-              'key-account-screen-sorted-by',
-              currentSort.toString(),
-            );
-          },
-        ),
-      ],
-      title: const Text(
-        'Accounts',
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      child: screenContent(),
     );
   }
 
   Widget screenContent() {
-    return Consumer<AccountModel>(
-      builder: (context, model, child) {
+    return Consumer2<AccountModel, TransactionModel>(
+      builder: (context, model, transactionModel, child) {
         return FutureBuilder<List<Account>>(
           future: model.getAllAccounts(),
           builder: (context, snapshot) {
@@ -107,14 +62,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: CircularProgressIndicator(),
               );
             }
+            if (snapshot.hasError) {
+              return const Text('Oops!');
+            }
             if (snapshot.data!.isEmpty) {
               return EmptyScreen(
                 onPressed: const AccountForm(),
                 type: 'account',
               );
-            }
-            if (snapshot.hasError) {
-              return const Text('Oops!');
             }
             snapshot.data!.sort(sortFunction);
             var accountList =
@@ -136,6 +91,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     itemBuilder: (BuildContext context, int index) {
                       return AccountItem(
                         accountData: accountList[index],
+                        onAccountChanged: _refreshAccountList,
+                        onViewTransactions: widget.onViewTransactions,
                       );
                     },
                   ),
@@ -164,6 +121,8 @@ class _AccountScreenState extends State<AccountScreen> {
         itemBuilder: (BuildContext context, int index) {
           return AccountItem(
             accountData: archivedAccountList[index],
+            onAccountChanged: _refreshAccountList,
+            onViewTransactions: widget.onViewTransactions,
           );
         },
       ),

@@ -1,4 +1,5 @@
-import 'package:budgetiser/core/drawer.dart';
+import 'package:budgetiser/help/screens/help.dart';
+import 'package:budgetiser/notes/screens/notes_screen.dart';
 import 'package:budgetiser/settings/preferences/screens/user_preferences_screen.dart';
 import 'package:budgetiser/settings/screens/about.dart';
 import 'package:budgetiser/settings/screens/danger_zone.dart';
@@ -20,11 +21,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Settings',
-        ),
+        title: const Text('Settings'),
       ),
-      drawer: const CreateDrawer(),
       body: ListView(
         children: <Widget>[
           const AppearanceSettingTile(),
@@ -37,6 +35,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (context) => const UserPreferencesScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            title: const Text('Notes'),
+            subtitle: const Text('View and edit your notes'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => NotesScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            title: const Text('Help'),
+            subtitle: const Text('How to use Budgetiser'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const HelpScreen(),
                 ),
               );
             },

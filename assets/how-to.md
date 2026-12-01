@@ -2,38 +2,43 @@
 
 This guide will help you quickly get started with the application by creating your first account, category, and transaction.
 
-## 🏦 Account
+## Create an account
 
-Navigate to the account section in the drawer on the left and create your first account.
-Enter an account name and the current account balance.
-Optionally, you can customize the appearance of your account by selecting a different icon or color. This will help you visually distinguish your account from others.
+Open **Manage** in the bottom navigation, select **Accounts**, and tap the **+**
+in the top-right. Enter an account name and its current balance. You can also
+choose an icon and color.
 
-## 📚 Category
+## Create a transaction
 
-Now create a category for your first transaction. Navigate to the category section on the left. The process is similar to the account creation.
+Tap **Add** in the bottom navigation. Fill in the transaction details, choose
+your account, and select or create a category.
 
-## 💳 Transaction
+## Find categories, budgets, and statistics
 
-Now you are ready to create your first transaction. 
+Open **Analyze** in the bottom navigation. Use its segmented control to switch
+between **Statistics** and **Budgets**. Use the **Manage** tab to switch between
+**Accounts** and **Categories**.
 
-Go to the transaction section in the drawer on the left. Click on the "New Transaction" button to open the transaction creation form.
-Fill in the fields and use the account and category you created in the previous steps.
+## Settings, Notes, and Help
 
-Congratulations! 🎉\
-You have successfully created your first account, category and transaction in the application. You can now start using it for managing and organizing your finances efficiently.
+Tap the gear in the top-right corner of **Home** to open **Settings**. Notes and
+Help are available from there.
 
-# Im-/Export
+# Import and export
 
 As this app is designed for local use, you are responsible for backing up your data.
 
-All data can be exported and imported in JSON or format. This is the recommended way to back up your data.\
-'db' files can be imported and exported as well.
+Go to **Settings > Danger Zone** for more information on how to export and
+import your data.
 
-Go to ⚙️ Settings > Danger Zone for more information on how to export and import your data.
+**Backup data** creates a restorable JSON backup that includes app settings.
+**Export data (JSON)** creates a readable JSON file that cannot be restored by
+the app. **Backup database** exports a .db file without app settings; it can
+be restored with **Restore from database-file**. Restoring a backup overwrites
+the current data.
 
 # Further features
 
-- **💰 Budgets**:\
-  Manage your finances by setting budgets for different categories. This helps you track your spending and stay within your financial limits.
-- **📈 Statistics**:\
-  Gain insights into your financial habits by viewing statistics and reports. This feature allows you to analyze your spending patterns and make informed decisions.
+**Budgets:** Manage your finances by setting budgets for different categories. This helps you track your spending and stay within your financial limits.
+
+**Statistics:** Gain insights into your financial habits by viewing statistics and reports. This feature allows you to analyze your spending patterns and make informed decisions.
