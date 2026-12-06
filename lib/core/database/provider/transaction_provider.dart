@@ -414,7 +414,7 @@ class TransactionModel extends ChangeNotifier {
       FROM singleTransaction
       JOIN category ON category.id = singleTransaction.category_id
       WHERE ${whereClauses.join(' AND ')}
-      ORDER BY singleTransaction.date ASC, singleTransaction.id ASC
+      ORDER BY singleTransaction.date DESC, singleTransaction.id DESC
       LIMIT ? OFFSET ?
       ''',
       whereArguments,
@@ -481,7 +481,7 @@ class TransactionModel extends ChangeNotifier {
       final aDay = DateTime(a.date.year, a.date.month, a.date.day);
       final bDay = DateTime(b.date.year, b.date.month, b.date.day);
       final dayOrder = bDay.compareTo(aDay);
-      return dayOrder == 0 ? a.date.compareTo(b.date) : dayOrder;
+      return dayOrder == 0 ? b.date.compareTo(a.date) : dayOrder;
     });
     timelineTask
       ..finish()
