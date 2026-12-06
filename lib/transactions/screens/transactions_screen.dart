@@ -277,9 +277,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         transactionCount += day.value;
       }
       final monthSlivers = <Widget>[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Divider(
+              height: _TransactionTimelineLayout.monthDividerExtent,
+              thickness: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
         SliverPersistentHeader(
           pinned: true,
-          delegate: _MonthHeaderDelegate(DateFormat.yMMMM().format(month)),
+          delegate: _MonthHeaderDelegate(
+            DateFormat.yMMMM().format(month),
+            transactionCount,
+          ),
         ),
         SliverFixedExtentList(
           itemExtent: _TransactionTimelineLayout.transactionRowExtent,
@@ -379,6 +392,7 @@ class _MonthScrollbarState extends State<_MonthScrollbar>
         ..sort((first, second) => second.key.compareTo(first.key));
 
   double _monthExtent(MapEntry<String, Map<String, int>> month) =>
+      _TransactionTimelineLayout.monthDividerExtent +
       _TransactionTimelineLayout.monthHeaderExtent +
       month.value.values.fold(0, (total, count) => total + count) *
           _TransactionTimelineLayout.transactionRowExtent;
@@ -808,6 +822,7 @@ class _MonthScrollbarPainter extends CustomPainter {
 }
 
 class _TransactionTimelineLayout {
+  static const double monthDividerExtent = 1;
   static const double monthHeaderExtent = 48;
   static const double transactionRowExtent = 84;
   static const int pageSize = 64;
@@ -1011,9 +1026,10 @@ class _PagedTransactionCell extends StatelessWidget {
 }
 
 class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _MonthHeaderDelegate(this.title);
+  _MonthHeaderDelegate(this.title, this.transactionCount);
 
   final String title;
+  final int transactionCount;
 
   @override
   double get minExtent => _TransactionTimelineLayout.monthHeaderExtent;
@@ -1033,9 +1049,19 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
       child: SizedBox.expand(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                '$transactionCount ${transactionCount == 1 ? 'transaction' : 'transactions'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
         ),
       ),
@@ -1044,5 +1070,6 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _MonthHeaderDelegate oldDelegate) =>
-      title != oldDelegate.title;
+      title != oldDelegate.title ||
+      transactionCount != oldDelegate.transactionCount;
 }
