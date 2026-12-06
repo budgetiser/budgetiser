@@ -42,7 +42,7 @@ class _SimpleCategoryStatScreenState extends State<SimpleCategoryStatScreen> {
               showDialog(
                 context: context,
                 builder: (BuildContext context) {
-                  return CategoryPicker.multi(
+                  return CategoryPicker.multiTree(
                     onCategoryPickedCallbackMulti: setCategory,
                     initialValues: _selectedCategories,
                   );

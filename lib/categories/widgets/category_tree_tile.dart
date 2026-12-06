@@ -57,6 +57,8 @@ class CategoryTreeTile extends StatefulWidget {
     this.children = const <Widget>[],
     this.contentPadding = const EdgeInsets.fromLTRB(8, 0, 8, 0),
     this.initiallyExpanded = false,
+    this.selectionState,
+    this.onSelectionChanged,
   });
 
   final TransactionCategory categoryData;
@@ -64,6 +66,8 @@ class CategoryTreeTile extends StatefulWidget {
   final List<Widget> children;
   final EdgeInsets contentPadding;
   final bool initiallyExpanded;
+  final bool? selectionState;
+  final ValueChanged<bool>? onSelectionChanged;
 
   @override
   State<CategoryTreeTile> createState() => _CategoryTreeTileState();
@@ -167,10 +171,28 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
           Semantics(
             label: widget.categoryData.name,
             child: ListTile(
-              onTap: () => widget.onTap?.call(widget.categoryData),
+              onTap: widget.onSelectionChanged == null
+                  ? () => widget.onTap?.call(widget.categoryData)
+                  : () =>
+                      widget.onSelectionChanged!(widget.selectionState != true),
               contentPadding: widget.contentPadding,
-              leading: Icon(widget.categoryData.icon),
-              title: Text(widget.categoryData.name),
+              leading: widget.onSelectionChanged == null
+                  ? Icon(widget.categoryData.icon)
+                  : Checkbox(
+                      tristate: true,
+                      value: widget.selectionState,
+                      onChanged: (selected) =>
+                          widget.onSelectionChanged!(selected ?? false),
+                    ),
+              title: widget.onSelectionChanged == null
+                  ? Text(widget.categoryData.name)
+                  : Row(
+                      children: [
+                        Icon(widget.categoryData.icon),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(widget.categoryData.name)),
+                      ],
+                    ),
               iconColor: widget.categoryData.color,
               textColor: widget.categoryData.color,
               subtitle:

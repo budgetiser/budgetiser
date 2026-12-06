@@ -90,7 +90,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _showCategoryFilter() {
     showDialog<void>(
       context: context,
-      builder: (context) => CategoryPicker.multi(
+      builder: (context) => CategoryPicker.multiTree(
         onCategoryPickedCallbackMulti: (selected) {
           _transactionPageCache.clear();
           setState(() {

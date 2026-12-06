@@ -1,15 +1,15 @@
 import 'package:budgetiser/categories/widgets/category_item.dart';
 import 'package:budgetiser/categories/widgets/category_tree_tile.dart';
 import 'package:budgetiser/core/database/models/category.dart';
-import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 class CategoryTree extends StatefulWidget {
   const CategoryTree({
     super.key,
     required this.categories,
     this.onTap,
+    this.selectedCategoryIds,
+    this.onSelectionChanged,
     this.expanded = false,
     this.padding = const EdgeInsets.only(bottom: 80),
   });
@@ -20,6 +20,9 @@ class CategoryTree extends StatefulWidget {
   final bool expanded;
   final List<TransactionCategory> categories;
   final ValueChanged<TransactionCategory>? onTap;
+  final Set<int>? selectedCategoryIds;
+  final void Function(TransactionCategory category, bool selected)?
+      onSelectionChanged;
 
   final EdgeInsetsGeometry? padding;
 }
@@ -29,30 +32,10 @@ class _CategoryTreeState extends State<CategoryTree> {
   Widget build(BuildContext context) {
     final List<RecursiveCategoryModel> categoryTree =
         getCategoryTree(widget.categories, null);
-
-    return Consumer<CategoryModel>(
-      builder: (context, model, child) {
-        return FutureBuilder<List<TransactionCategory>>(
-          future: model.getAllCategories(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
-            }
-            if (snapshot.hasError) {
-              return Text('Error: ${snapshot.error}');
-            }
-            if (snapshot.data!.isEmpty) {
-              return const Center(
-                child: Text('No Categories'),
-              );
-            }
-            return getListView(context, categoryTree);
-          },
-        );
-      },
-    );
+    if (widget.categories.isEmpty) {
+      return const Center(child: Text('No Categories'));
+    }
+    return getListView(context, categoryTree);
   }
 
   ListView getListView(
@@ -69,6 +52,9 @@ class _CategoryTreeState extends State<CategoryTree> {
           level: 0,
           initiallyExpanded: widget.expanded,
           onTap: widget.onTap,
+          categories: widget.categories,
+          selectedCategoryIds: widget.selectedCategoryIds,
+          onSelectionChanged: widget.onSelectionChanged,
         );
       },
     );
@@ -88,13 +74,20 @@ class RecursiveWidget extends StatefulWidget {
     required this.model,
     required this.level,
     required this.initiallyExpanded,
+    required this.categories,
     this.onTap,
+    this.selectedCategoryIds,
+    this.onSelectionChanged,
   });
 
   final RecursiveCategoryModel model;
   final bool initiallyExpanded;
   final int level;
+  final List<TransactionCategory> categories;
   final ValueChanged<TransactionCategory>? onTap;
+  final Set<int>? selectedCategoryIds;
+  final void Function(TransactionCategory category, bool selected)?
+      onSelectionChanged;
 
   @override
   State<RecursiveWidget> createState() => _RecursiveWidgetState();
@@ -109,8 +102,36 @@ class _RecursiveWidgetState extends State<RecursiveWidget> {
     isExpanded = widget.initiallyExpanded;
   }
 
+  bool? _selectionState() {
+    if (widget.selectedCategoryIds == null ||
+        widget.onSelectionChanged == null) {
+      return null;
+    }
+
+    final descendantIds = <int>{};
+    void addCategoryAndChildren(TransactionCategory category) {
+      descendantIds.add(category.id);
+      for (final child
+          in widget.categories.where((item) => item.parentID == category.id)) {
+        addCategoryAndChildren(child);
+      }
+    }
+
+    addCategoryAndChildren(widget.model.current);
+    final selectedCount =
+        descendantIds.where(widget.selectedCategoryIds!.contains).length;
+    if (selectedCount == 0) return false;
+    if (selectedCount == descendantIds.length) return true;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final selectionState = _selectionState();
+    void onSelectionChanged(bool selected) {
+      widget.onSelectionChanged?.call(widget.model.current, selected);
+    }
+
     if (widget.model.children == null || widget.model.children!.isEmpty) {
       return Padding(
         padding: EdgeInsets.fromLTRB(widget.level * 12, 0, 24, 0),
@@ -118,6 +139,9 @@ class _RecursiveWidgetState extends State<RecursiveWidget> {
           categoryData: widget.model.current,
           onTap: widget.onTap,
           showDescription: true,
+          selectionState: selectionState,
+          onSelectionChanged:
+              widget.onSelectionChanged == null ? null : onSelectionChanged,
         ),
       );
     } else {
@@ -128,6 +152,9 @@ class _RecursiveWidgetState extends State<RecursiveWidget> {
           padding: EdgeInsets.fromLTRB(widget.level * 12, 0, 0, 0),
           child: CategoryTreeTile(
             onTap: widget.onTap,
+            selectionState: selectionState,
+            onSelectionChanged:
+                widget.onSelectionChanged == null ? null : onSelectionChanged,
             initiallyExpanded: isExpanded,
             categoryData: widget.model.current,
             children: [
@@ -138,6 +165,9 @@ class _RecursiveWidgetState extends State<RecursiveWidget> {
                     initiallyExpanded: widget.initiallyExpanded,
                     level: widget.level + 1,
                     onTap: widget.onTap,
+                    categories: widget.categories,
+                    selectedCategoryIds: widget.selectedCategoryIds,
+                    onSelectionChanged: widget.onSelectionChanged,
                   );
                 }).toList(),
               ),
