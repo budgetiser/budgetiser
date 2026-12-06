@@ -21,16 +21,21 @@ class BalanceText extends StatefulWidget {
 }
 
 class _BalanceTextState extends State<BalanceText> {
+  static final NumberFormat _numberFormat = NumberFormat('#,##0.00', 'de_DE');
+
   String currency = SettingsCurrencyHandler().defaultCurrency;
 
   @override
   void initState() {
-    awaitFunction(); //call async function.
     super.initState();
+    _loadCurrency();
   }
 
-  void awaitFunction() async {
+  Future<void> _loadCurrency() async {
     final awaitedCurrency = await SettingsCurrencyHandler().getCurrency();
+    if (!mounted) {
+      return;
+    }
     setState(() {
       currency = awaitedCurrency;
     });
@@ -59,10 +64,8 @@ class _BalanceTextState extends State<BalanceText> {
         prefix = '- ';
       }
     }
-    NumberFormat numberFormat = NumberFormat('#,##0.00', 'de_DE');
-
     return Text(
-      '$prefix${numberFormat.format(widget.value.abs())} $currency',
+      '$prefix${_numberFormat.format(widget.value.abs())} $currency',
       style: textStyle,
     );
   }

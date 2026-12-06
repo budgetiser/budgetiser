@@ -1,3 +1,4 @@
+import 'package:budgetiser/core/database/models/external_account.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/shared/widgets/arrow_icon.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon.dart';
@@ -15,7 +16,18 @@ class TransactionAccountVisualizationSmall extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (transaction.account2 == null) {
-      return SelectableIcon(transaction.account);
+      final externalFirst = transaction.value >= 0;
+      return Row(
+        children: [
+          SelectableIcon(
+            externalFirst ? ExternalAccount.source : transaction.account,
+          ),
+          const ArrowIcon(size: 20),
+          SelectableIcon(
+            externalFirst ? transaction.account : ExternalAccount.destination,
+          ),
+        ],
+      );
     } else {
       return Row(
         children: [

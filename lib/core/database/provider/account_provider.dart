@@ -19,7 +19,6 @@ class AccountModel extends ChangeNotifier {
     List<Account> accounts = List.generate(maps.length, (i) {
       return Account.fromDBmap(maps[i]);
     });
-    debugPrint('Fetched ${accounts.length} accounts');
     return accounts;
   }
 
