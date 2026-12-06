@@ -11,7 +11,7 @@ class CategoryTree extends StatefulWidget {
     this.selectedCategoryIds,
     this.onSelectionChanged,
     this.expanded = false,
-    this.padding = const EdgeInsets.only(bottom: 80),
+    this.padding,
   });
 
   @override

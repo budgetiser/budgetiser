@@ -84,9 +84,6 @@ class _AccountScreenState extends State<AccountScreen> {
                   ListView.builder(
                     physics: const NeverScrollableScrollPhysics(),
                     shrinkWrap: true,
-                    padding: archivedAccountList.isEmpty
-                        ? const EdgeInsets.only(bottom: 80)
-                        : const EdgeInsets.only(bottom: 0),
                     itemCount: accountList.length,
                     itemBuilder: (BuildContext context, int index) {
                       return AccountItem(
@@ -117,7 +114,6 @@ class _AccountScreenState extends State<AccountScreen> {
         physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
         itemCount: archivedAccountList.length,
-        padding: const EdgeInsets.only(bottom: 80),
         itemBuilder: (BuildContext context, int index) {
           return AccountItem(
             accountData: archivedAccountList[index],

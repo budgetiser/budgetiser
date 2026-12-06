@@ -336,7 +336,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             controller: _transactionScrollController,
             slivers: [
               ...slivers,
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
         ),
