@@ -11,11 +11,13 @@ class AccountSinglePicker extends StatefulWidget {
     required this.onAccountPickedCallback,
     this.blacklistedValues,
     this.ignoreArchived = false,
+    this.additionalAccount,
   });
 
   final Function(Account selected) onAccountPickedCallback;
   final List<Account>? blacklistedValues;
   final bool ignoreArchived;
+  final Account? additionalAccount;
 
   @override
   State<AccountSinglePicker> createState() => _AccountSinglePickerState();
@@ -38,10 +40,19 @@ class _AccountSinglePickerState extends State<AccountSinglePicker> {
           return const Text('Oops!');
         }
 
+        final blacklistedAccountIds =
+            widget.blacklistedValues?.map((account) => account.id).toSet() ??
+                <int>{};
+        final accounts = snapshot.data!
+            .where((account) => !blacklistedAccountIds.contains(account.id))
+            .toList();
+        if (widget.additionalAccount != null) {
+          accounts.add(widget.additionalAccount!);
+        }
+
         return GeneralSinglePicker<Account>(
           onPickedCallback: widget.onAccountPickedCallback,
-          possibleValues: snapshot.data!,
-          blacklistedValues: widget.blacklistedValues,
+          possibleValues: accounts,
           noDataButton: snapshot.data!.isEmpty
               ? TextButton(
                   onPressed: () {

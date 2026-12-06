@@ -100,12 +100,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             colorScheme: darkColorScheme ?? _defaultDarkColorScheme,
             listTileTheme: customListTileTheme(),
           ),
-          // builder: (context, child) => AccessibilityTools(
-          //   checkSemanticLabels: true,
-          //   checkFontOverflows: true,
-          //   buttonsAlignment: ButtonsAlignment.topLeft,
-          //   child: child,
-          // ),
+          builder: (context, child) => AccessibilityTools(
+            checkSemanticLabels: true,
+            checkFontOverflows: true,
+            buttonsAlignment: ButtonsAlignment.topLeft,
+            child: child,
+          ),
           home: const NavBar(),
           routes: routes,
         );

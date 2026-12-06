@@ -1,8 +1,8 @@
 import 'package:budgetiser/accounts/widgets/account_single_picker.dart';
-import 'package:budgetiser/accounts/widgets/account_single_picker_nullable.dart';
 import 'package:budgetiser/categories/picker/category_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/models/category.dart';
+import 'package:budgetiser/core/database/models/external_account.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/services/recently_used.dart';
@@ -18,7 +18,6 @@ import 'package:budgetiser/transactions/widgets/visualize_transaction.dart';
 import 'package:equations/equations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class TransactionForm extends StatefulWidget {
   /// A screen that allows the user to add a transaction
@@ -42,21 +41,16 @@ class TransactionForm extends StatefulWidget {
   State<TransactionForm> createState() => _TransactionFormState();
 }
 
-enum EnumPrefix { plus, minus, other }
-
 class _TransactionFormState extends State<TransactionForm> {
   Account? selectedAccount;
-  Account? selectedAccount2;
+  Account? selectedAccount2 = ExternalAccount.destination;
   TransactionCategory? selectedCategory;
   DateTime transactionDate = DateTime.now();
   bool hasInitialData = false;
 
   var titleController = TextEditingController();
-  var valueController = TextEditingController(text: '-');
+  var valueController = TextEditingController();
   var descriptionController = TextEditingController();
-
-  /// remembering if value was negative to display the correct prefix button when value field is not valid
-  bool wasValueNegative = true;
 
   final _formKey = GlobalKey<FormState>();
   final _valueKey = GlobalKey<FormState>();
@@ -64,30 +58,47 @@ class _TransactionFormState extends State<TransactionForm> {
   ScrollController listScrollController = ScrollController();
   ExpressionParser valueParser = const ExpressionParser();
 
-  bool _prefixButtonVisible = true;
-
   @override
   void initState() {
     if (widget.initialBalance != null) {
-      valueController.text = widget.initialBalance!;
+      final initialValue = double.tryParse(widget.initialBalance!);
+      final isOutgoing = widget.initialBalance!.trim() == '-' ||
+          (initialValue != null && initialValue < 0);
+      valueController.text =
+          initialValue == null ? '' : initialValue.abs().toStringAsFixed(2);
+      if (widget.initialSelectedAccount != null) {
+        selectedAccount =
+            isOutgoing ? widget.initialSelectedAccount : ExternalAccount.source;
+        selectedAccount2 = isOutgoing
+            ? ExternalAccount.destination
+            : widget.initialSelectedAccount;
+      }
     }
     if (widget.initialSingleTransactionData != null) {
+      final transaction = widget.initialSingleTransactionData!;
       hasInitialData = true;
-      titleController.text = widget.initialSingleTransactionData!.title;
-      valueController.text =
-          widget.initialSingleTransactionData!.value.toStringAsFixed(2);
-      selectedAccount = widget.initialSingleTransactionData!.account;
-      selectedCategory = widget.initialSingleTransactionData!.category;
-      selectedAccount2 = widget.initialSingleTransactionData!.account2;
-      descriptionController.text =
-          widget.initialSingleTransactionData!.description ?? '';
+      titleController.text = transaction.title;
+      valueController.text = transaction.value.abs().toStringAsFixed(2);
+      selectedCategory = transaction.category;
+      if (transaction.account2 != null) {
+        selectedAccount = transaction.account;
+        selectedAccount2 = transaction.account2;
+      } else if (transaction.value < 0) {
+        selectedAccount = transaction.account;
+        selectedAccount2 = ExternalAccount.destination;
+      } else {
+        selectedAccount = ExternalAccount.source;
+        selectedAccount2 = transaction.account;
+      }
+      descriptionController.text = transaction.description ?? '';
 
-      transactionDate = widget.initialSingleTransactionData!.date;
+      transactionDate = transaction.date;
     }
     if (widget.initialSelectedAccount != null) {
-      selectedAccount = widget.initialSelectedAccount;
+      if (widget.initialBalance == null) {
+        selectedAccount = widget.initialSelectedAccount;
+      }
     }
-    updateWasValueNegative(valueController.text);
 
     setInitialSelections();
 
@@ -112,12 +123,8 @@ class _TransactionFormState extends State<TransactionForm> {
       final recentlyUsedCategory = RecentlyUsed<TransactionCategory>();
       selectedCategory = await recentlyUsedCategory.getLastUsed();
     }
-    final preferences = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() {
-      _prefixButtonVisible = preferences.getBool('key-prefix-button-active') ??
-          _prefixButtonVisible;
-    });
+    setState(() {});
   }
 
   @override
@@ -133,7 +140,7 @@ class _TransactionFormState extends State<TransactionForm> {
           account1: selectedAccount,
           account2: selectedAccount2,
           category: selectedCategory,
-          wasNegative: wasValueNegative,
+          isOutgoing: ExternalAccount.isExternal(selectedAccount2),
           value: tryValueParse(valueController.text),
         ),
         children: [_transactionFormContent(context)],
@@ -154,10 +161,9 @@ class _TransactionFormState extends State<TransactionForm> {
           // Save button
           FloatingActionButton.extended(
             onPressed: () async {
-              _valueKey.currentState!
-                  .validate(); // will otherwise not be called if global form is also invalid
               if (_formKey.currentState!.validate() &&
-                  _valueKey.currentState!.validate()) {
+                  _valueKey.currentState!.validate() &&
+                  _hasValidAccountSelection) {
                 final transactionModel =
                     Provider.of<TransactionModel>(context, listen: false);
                 final transaction = _currentTransaction();
@@ -171,6 +177,12 @@ class _TransactionFormState extends State<TransactionForm> {
                   if (!mounted) return;
                   navigator.pop(true);
                 }
+              } else if (!_hasValidAccountSelection) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Select at least one real account.'),
+                  ),
+                );
               }
             },
             label: const Text('Save'),
@@ -183,21 +195,52 @@ class _TransactionFormState extends State<TransactionForm> {
 
   void setAccount(Account a) {
     if (mounted) {
+      final shouldSwapAccounts = _accountsMatch(a, selectedAccount2);
+      final previouslySelectedFrom = selectedAccount;
       setState(() {
-        selectedAccount = a;
-        if (selectedAccount == selectedAccount2) {
-          selectedAccount2 = null;
+        if (shouldSwapAccounts) {
+          selectedAccount2 = previouslySelectedFrom;
         }
+        selectedAccount = a;
       });
     }
   }
 
-  void setAccount2(Account? a) {
+  void setAccount2(Account a) {
     if (mounted) {
+      final shouldSwapAccounts = _accountsMatch(a, selectedAccount);
+      final previouslySelectedTo = selectedAccount2;
       setState(() {
+        if (shouldSwapAccounts) {
+          selectedAccount = previouslySelectedTo;
+        }
         selectedAccount2 = a;
       });
     }
+  }
+
+  bool _accountsMatch(Account? first, Account? second) {
+    if (first == null || second == null) return false;
+    if (ExternalAccount.isExternal(first) ||
+        ExternalAccount.isExternal(second)) {
+      return ExternalAccount.isExternal(first) &&
+          ExternalAccount.isExternal(second);
+    }
+    return first.id == second.id;
+  }
+
+  bool get _hasValidAccountSelection =>
+      selectedAccount != null &&
+      selectedAccount2 != null &&
+      !(ExternalAccount.isExternal(selectedAccount) &&
+          ExternalAccount.isExternal(selectedAccount2));
+
+  List<Account>? _blacklistForPicker(Account? selectedAccount) {
+    if (selectedAccount == null ||
+        ExternalAccount.isExternal(selectedAccount)) {
+      return null;
+    }
+    return [selectedAccount];
   }
 
   void setCategory(TransactionCategory c) {
@@ -213,58 +256,39 @@ class _TransactionFormState extends State<TransactionForm> {
       key: _formKey,
       child: Column(
         children: [
-          // prefix-button, value & date input
+          // value & date input
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_prefixButtonVisible)
-                IconButton(
-                  icon: Icon(
-                    wasValueNegative ? Icons.remove : Icons.add,
-                    semanticLabel: 'toggle prefix',
-                  ),
-                  onPressed: () {
-                    togglePrefix();
-                  },
-                  color: wasValueNegative
-                      ? const Color.fromARGB(255, 174, 74, 99)
-                      : const Color.fromARGB(239, 29, 129, 37),
-                  splashRadius: 24,
-                  iconSize: 40,
-                ),
               Flexible(
                 child: Form(
                   key: _valueKey,
                   child: Semantics(
-                    label: 'value of transaction',
+                    label: 'amount of transaction',
                     child: TextFormField(
                       controller: valueController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
-                        signed: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Value',
+                        labelText: 'Amount',
                         border: OutlineInputBorder(),
                       ),
                       onChanged: (value) {
-                        if (tryValueParse(valueController.text) != null) {
-                          _valueKey.currentState!.validate();
-                        }
-                        updateWasValueNegative(value);
+                        _valueKey.currentState!.validate();
+                        setState(() {});
                       },
                       validator: (value) {
                         if (value == null || value.isEmpty) {
                           return 'Please enter a value';
                         }
                         try {
-                          if (selectedAccount2 != null &&
-                              valueParser.evaluate(value) < 0) {
-                            return 'Only positive values with two accounts';
-                          }
-                          if (valueParser.evaluate(value) == double.infinity ||
-                              valueParser.evaluate(value) == -double.infinity) {
+                          final parsedValue = valueParser.evaluate(value);
+                          if (!parsedValue.isFinite) {
                             return 'Please enter a valid number';
+                          }
+                          if (parsedValue < 0) {
+                            return 'Please enter a value that is zero or greater';
                           }
                         } catch (e) {
                           return 'Please enter a valid number';
@@ -322,47 +346,55 @@ class _TransactionFormState extends State<TransactionForm> {
                   : const Text('Select Category'),
             ),
           ),
-          // account picker
+          // Source and destination account pickers
           const SizedBox(height: 8),
-          CustomInputFieldBorder(
-            title: 'Account',
-            onTap: () => showDialog(
-              context: context,
-              builder: (BuildContext context) {
-                return AccountSinglePicker(
-                  ignoreArchived: true,
-                  onAccountPickedCallback: setAccount,
-                );
-              },
-            ),
-            child: InkWell(
-              child: selectedAccount != null
-                  ? SelectableIconWithText(selectedAccount!)
-                  : const Text('Select Account'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          CustomInputFieldBorder(
-            title: 'Account 2',
-            onTap: () => showDialog(
-              context: context,
-              builder: (BuildContext context) {
-                return AccountSinglePickerNullable(
-                  ignoreArchived: true,
-                  onAccountPickedCallback: setAccount2,
-                  blacklistedValues:
-                      selectedAccount != null ? [selectedAccount!] : null,
-                );
-              },
-            ),
-            child: selectedAccount2 != null
-                ? SelectableIconWithText(selectedAccount2!)
-                : const Text(
-                    'None',
-                    style: TextStyle(
-                      color: Colors.grey,
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: CustomInputFieldBorder(
+                  title: 'From account',
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AccountSinglePicker(
+                        ignoreArchived: true,
+                        additionalAccount: ExternalAccount.source,
+                        blacklistedValues: _blacklistForPicker(selectedAccount),
+                        onAccountPickedCallback: setAccount,
+                      );
+                    },
                   ),
+                  child: InkWell(
+                    child: selectedAccount != null
+                        ? SelectableIconWithText(selectedAccount!)
+                        : const Text('Select account'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CustomInputFieldBorder(
+                  title: 'To account',
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AccountSinglePicker(
+                        ignoreArchived: true,
+                        additionalAccount: ExternalAccount.destination,
+                        blacklistedValues:
+                            _blacklistForPicker(selectedAccount2),
+                        onAccountPickedCallback: setAccount2,
+                      );
+                    },
+                  ),
+                  child: InkWell(
+                    child: selectedAccount2 != null
+                        ? SelectableIconWithText(selectedAccount2!)
+                        : const Text('Select account'),
+                  ),
+                ),
+              ),
+            ],
           ),
           // notes input
           const SizedBox(height: 18),
@@ -404,13 +436,34 @@ class _TransactionFormState extends State<TransactionForm> {
       title = selectedCategory!.name;
     }
 
+    final enteredValue =
+        roundDouble(valueParser.evaluate(valueController.text));
+    final Account transactionAccount;
+    final Account? transactionAccount2;
+    final double transactionValue;
+
+    if (ExternalAccount.isExternal(selectedAccount)) {
+      transactionAccount = selectedAccount2!;
+      transactionAccount2 = null;
+      transactionValue = enteredValue;
+    } else {
+      transactionAccount = selectedAccount!;
+      if (ExternalAccount.isExternal(selectedAccount2)) {
+        transactionAccount2 = null;
+        transactionValue = -enteredValue;
+      } else {
+        transactionAccount2 = selectedAccount2;
+        transactionValue = enteredValue;
+      }
+    }
+
     SingleTransaction transaction = SingleTransaction(
       id: 0,
       title: title,
-      value: roundDouble(valueParser.evaluate(valueController.text)),
+      value: transactionValue,
       category: selectedCategory!,
-      account: selectedAccount!,
-      account2: selectedAccount2,
+      account: transactionAccount,
+      account2: transactionAccount2,
       description: parseNullableString(description),
       date: transactionDate,
     );
@@ -420,51 +473,5 @@ class _TransactionFormState extends State<TransactionForm> {
     }
 
     return transaction;
-  }
-
-  void updateWasValueNegative(String newValue) {
-    setState(() {
-      if (valueController.text.trim() == '') {
-        wasValueNegative = false;
-      }
-      if (valueController.text.trim() == '-') {
-        wasValueNegative = true;
-      }
-      if (tryValueParse(valueController.text) != null) {
-        wasValueNegative = tryValueParse(valueController.text)! < 0;
-      }
-    });
-  }
-
-  /// Toggles prefix of valueController from negative to positive or vice versa
-  ///
-  /// If value cant be parsed, prefix wont be changed
-  void togglePrefix() {
-    double? currentValue = tryValueParse(valueController.text);
-
-    setState(() {
-      if (currentValue == null) {
-        if (valueController.text == '-') {
-          valueController.text = '';
-        } else if (valueController.text == '') {
-          valueController.text = '-';
-        }
-        return;
-      }
-      if (!_valueKey.currentState!.validate()) {
-        return;
-      }
-
-      if (currentValue < 0) {
-        valueController.text =
-            roundDouble(currentValue.abs()).toStringAsFixed(2);
-      } else {
-        valueController.text = roundDouble(-currentValue).toStringAsFixed(2);
-      }
-    });
-    updateWasValueNegative(valueController.text);
-    // move cursor to the end
-    valueController.selection =
-        TextSelection.collapsed(offset: valueController.text.length);
   }
 }
