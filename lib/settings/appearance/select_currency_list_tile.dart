@@ -58,40 +58,61 @@ class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
                             style: TextStyle(fontSize: 16.0),
                           ),
                           const SizedBox(height: 8),
-                          TextFormField(
-                            key: _currencyFormKey,
-                            controller: inputControllerCurrency,
-                            maxLength: 5,
-                            onFieldSubmitted: (value) async {
-                              await _setCurrency(value);
-                              if (context.mounted) {
-                                Navigator.of(context).pop();
-                              }
-                            },
+                          Semantics(
+                            label: 'Currency',
+                            textField: true,
+                            child: TextFormField(
+                              key: _currencyFormKey,
+                              controller: inputControllerCurrency,
+                              maxLength: 5,
+                              decoration: const InputDecoration(
+                                labelText: 'Currency',
+                              ),
+                              onFieldSubmitted: (value) async {
+                                await _setCurrency(value);
+                                if (context.mounted) {
+                                  Navigator.of(context).pop();
+                                }
+                              },
+                            ),
                           ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              FloatingActionButton(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                },
-                                backgroundColor: Colors.red,
-                                mini: true,
-                                child: const Icon(Icons.close),
-                              ),
-                              FloatingActionButton(
-                                onPressed: () async {
-                                  await _setCurrency(
-                                    inputControllerCurrency.text.toString(),
-                                  );
-                                  if (context.mounted) {
+                              Semantics(
+                                label: 'Cancel currency change',
+                                button: true,
+                                child: FloatingActionButton(
+                                  onPressed: () {
                                     Navigator.pop(context);
-                                  }
-                                },
-                                backgroundColor: Colors.green,
-                                mini: true,
-                                child: const Icon(Icons.check),
+                                  },
+                                  backgroundColor: Colors.red,
+                                  mini: true,
+                                  child: const Icon(
+                                    Icons.close,
+                                    semanticLabel: 'Cancel',
+                                  ),
+                                ),
+                              ),
+                              Semantics(
+                                label: 'Save currency',
+                                button: true,
+                                child: FloatingActionButton(
+                                  onPressed: () async {
+                                    await _setCurrency(
+                                      inputControllerCurrency.text.toString(),
+                                    );
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                    }
+                                  },
+                                  backgroundColor: Colors.green,
+                                  mini: true,
+                                  child: const Icon(
+                                    Icons.check,
+                                    semanticLabel: 'Save',
+                                  ),
+                                ),
                               ),
                             ],
                           ),

@@ -68,7 +68,14 @@ class _AppColorSettingTileState extends State<AppColorSettingTile> {
                         .map(
                           (entry) => ListTile(
                             title: Text(entry.value),
-                            leading: Radio<String>(value: entry.key),
+                            leading: Semantics(
+                              label: entry.value,
+                              checked: _selectedAppColor == entry.key,
+                              inMutuallyExclusiveGroup: true,
+                              excludeSemantics: true,
+                              child: Radio<String>(value: entry.key),
+                            ),
+                            onTap: () => _setAppColor(entry.key),
                           ),
                         )
                         .toList(),
