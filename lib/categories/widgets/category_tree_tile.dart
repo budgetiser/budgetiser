@@ -157,7 +157,23 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Semantics(
-            label: widget.categoryData.name,
+            label: widget.onSelectionChanged == null
+                ? 'Category ${widget.categoryData.name}'
+                : 'Select ${widget.categoryData.name} category',
+            checked: widget.onSelectionChanged == null
+                ? null
+                : widget.selectionState == true,
+            mixed: widget.onSelectionChanged == null
+                ? null
+                : widget.selectionState == null,
+            button: widget.onSelectionChanged != null,
+            onTap: widget.onSelectionChanged == null
+                ? widget.onTap == null
+                    ? null
+                    : () => widget.onTap!(widget.categoryData)
+                : () => widget.onSelectionChanged!(
+                      widget.selectionState != true,
+                    ),
             child: ListTile(
               onTap: widget.onSelectionChanged == null
                   ? () => widget.onTap?.call(widget.categoryData)
@@ -166,11 +182,13 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
               contentPadding: widget.contentPadding,
               leading: widget.onSelectionChanged == null
                   ? Icon(widget.categoryData.icon)
-                  : Checkbox(
-                      tristate: true,
-                      value: widget.selectionState,
-                      onChanged: (selected) =>
-                          widget.onSelectionChanged!(selected ?? false),
+                  : ExcludeSemantics(
+                      child: Checkbox(
+                        tristate: true,
+                        value: widget.selectionState,
+                        onChanged: (selected) =>
+                            widget.onSelectionChanged!(selected ?? false),
+                      ),
                     ),
               title: widget.onSelectionChanged == null
                   ? Text(widget.categoryData.name)
@@ -195,11 +213,20 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
                 height: 50,
                 width: 50,
                 child: Semantics(
+                  label: _isExpanded
+                      ? 'Collapse ${widget.categoryData.name}'
+                      : 'Expand ${widget.categoryData.name}',
+                  hint:
+                      _isExpanded ? 'Hide subcategories' : 'Show subcategories',
                   expanded: _isExpanded,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _toggleExpansion(),
-                    child: _buildTrailingIcon(context),
+                  button: true,
+                  onTap: _toggleExpansion,
+                  child: ExcludeSemantics(
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _toggleExpansion,
+                      child: _buildTrailingIcon(context),
+                    ),
                   ),
                 ),
               ),

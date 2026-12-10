@@ -299,7 +299,7 @@ class _TransactionFormState extends State<TransactionForm> {
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 18),
               Flexible(
                 child: DatePicker(
                   label: 'Date',
@@ -314,7 +314,7 @@ class _TransactionFormState extends State<TransactionForm> {
             ],
           ),
           // title input
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           TextFormField(
             onChanged: (value) {
               setState(() {});
@@ -371,7 +371,7 @@ class _TransactionFormState extends State<TransactionForm> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 18),
               Expanded(
                 child: CustomInputFieldBorder(
                   title: 'To account',

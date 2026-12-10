@@ -99,7 +99,7 @@ class _NavBarState extends State<NavBar> {
   void _showCategoryFilter() {
     showDialog<void>(
       context: context,
-      builder: (context) => CategoryPicker.multiTree(
+      builder: (context) => CategoryPicker.multi(
         onCategoryPickedCallbackMulti: (selected) {
           setState(() {
             _transactionCategoriesFilter = selected;
