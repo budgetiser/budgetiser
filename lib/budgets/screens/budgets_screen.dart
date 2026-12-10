@@ -117,6 +117,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: GroupedListView<Budget, IntervalUnit>(
         elements: budgets,
+        physics: const AlwaysScrollableScrollPhysics(),
         groupBy: (budget) => budget.intervalUnit,
         itemBuilder: (context, element) => BudgetItem(budget: element),
         groupSeparatorBuilder: (unit) => DividerWithText(unit.label),
