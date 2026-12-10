@@ -1,6 +1,6 @@
-import 'package:budgetiser/settings/preferences/widgets/select_currency_list_tile.dart';
-import 'package:budgetiser/settings/widgets/app_color_setting_tile.dart';
-import 'package:budgetiser/settings/widgets/dark_mode_setting_tile.dart';
+import 'package:budgetiser/settings/appearance/select_currency_list_tile.dart';
+import 'package:budgetiser/settings/appearance/app_color_setting_tile.dart';
+import 'package:budgetiser/settings/appearance/dark_mode_setting_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppearanceScreen extends StatefulWidget {

@@ -6,6 +6,7 @@ import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/core/navigation_bar.dart';
 import 'package:budgetiser/core/routes.dart';
 import 'package:budgetiser/settings/services/setting_app_color.dart';
+import 'package:budgetiser/settings/services/setting_currency.dart';
 import 'package:budgetiser/settings/services/settings_stream.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +45,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     SettingsStreamClass.instance.settingsStream.listen(changeAppTheme);
     SettingsStreamClass.instance.pushGetSettingsStream();
+    SettingsCurrencyHandler.instance.loadCurrency();
     AppColorSetting.instance.appColorStream.listen(changeAppColor);
     AppColorSetting.instance.pushGetAppColorStream();
   }

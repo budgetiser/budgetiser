@@ -1,7 +1,7 @@
 import 'package:budgetiser/help/screens/help.dart';
 import 'package:budgetiser/notes/screens/notes_screen.dart';
 import 'package:budgetiser/settings/screens/about.dart';
-import 'package:budgetiser/settings/screens/appearance_screen.dart';
+import 'package:budgetiser/settings/appearance/appearance_screen.dart';
 import 'package:budgetiser/settings/screens/danger_zone.dart';
 import 'package:material_ui/material_ui.dart';
 
