@@ -1,5 +1,4 @@
 import 'package:budgetiser/core/database/models/category.dart';
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 const Duration _kExpand = Duration(milliseconds: 200);
@@ -118,12 +117,6 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
   }
 
   void _toggleExpansion() {
-    final TextDirection textDirection =
-        WidgetsLocalizations.of(context).textDirection;
-    final MaterialLocalizations localizations =
-        MaterialLocalizations.of(context);
-    final String stateHint =
-        _isExpanded ? localizations.expandedHint : localizations.collapsedHint;
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {
@@ -138,11 +131,6 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
       }
       PageStorage.maybeOf(context)?.writeState(context, _isExpanded);
     });
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      stateHint,
-      textDirection,
-    );
   }
 
   Widget? _buildIcon(BuildContext context) {
@@ -206,10 +194,13 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
               trailing: SizedBox(
                 height: 50,
                 width: 50,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => _toggleExpansion(),
-                  child: _buildTrailingIcon(context),
+                child: Semantics(
+                  expanded: _isExpanded,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _toggleExpansion(),
+                    child: _buildTrailingIcon(context),
+                  ),
                 ),
               ),
             ),
