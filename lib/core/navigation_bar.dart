@@ -333,7 +333,11 @@ class _NavBarState extends State<NavBar> {
           ),
         ],
         type: BottomNavigationBarType.fixed,
-        currentIndex: _selectedIndex < 2 ? _selectedIndex : _selectedIndex + 1,
+        currentIndex: _selectedIndex < 2
+            ? _selectedIndex
+            : (_selectedIndex == 2 || _selectedIndex == 3
+                ? _selectedIndex + 1
+                : 4),
         selectedItemColor: Theme.of(context).colorScheme.primary,
         onTap: (index) {
           if (index == 2) {

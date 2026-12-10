@@ -17,7 +17,7 @@ class AboutScreen extends StatelessWidget {
         child: ListView(
           children: <Widget>[
             ListTile(
-              title: const Text('GitHub'),
+              title: const Text('Source Code'),
               subtitle: const Text(
                 'github.com/budgetiser/budgetiser',
               ),

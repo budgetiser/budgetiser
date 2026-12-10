@@ -1,5 +1,4 @@
 import 'package:budgetiser/settings/preferences/widgets/select_currency_list_tile.dart';
-import 'package:budgetiser/settings/preferences/widgets/toggle_prefix_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UserPreferencesScreen extends StatelessWidget {
@@ -17,7 +16,6 @@ class UserPreferencesScreen extends StatelessWidget {
         child: ListView(
           children: const [
             SelectCurrencyListTile(),
-            TogglePrefixButtonListTile(),
           ],
         ),
       ),
