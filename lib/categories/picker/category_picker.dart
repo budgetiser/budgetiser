@@ -48,10 +48,6 @@ class CategoryPicker extends StatefulWidget {
 }
 
 class _CategoryPickerState extends State<CategoryPicker> {
-  // TODO:
-  // return Consumer<CategoryModel>(
-  // builder: (context, model, child) {
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<TransactionCategory>>(
