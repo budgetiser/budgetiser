@@ -18,15 +18,29 @@ class CategoryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSelectable = onSelectionChanged != null;
+
     return Semantics(
-      label: 'category named: ${categoryData.name}',
+      label: isSelectable
+          ? 'Select ${categoryData.name} category'
+          : 'category named: ${categoryData.name}',
+      checked: isSelectable ? selectionState == true : null,
+      mixed: isSelectable ? selectionState == null : null,
+      button: isSelectable,
+      excludeSemantics: true,
+      onTap: isSelectable
+          ? () => onSelectionChanged!(selectionState != true)
+          : () => onTap?.call(categoryData),
       child: ListTile(
         leading: onSelectionChanged == null
             ? Icon(categoryData.icon)
-            : Checkbox(
-                tristate: true,
-                value: selectionState,
-                onChanged: (selected) => onSelectionChanged!(selected ?? false),
+            : ExcludeSemantics(
+                child: Checkbox(
+                  tristate: true,
+                  value: selectionState,
+                  onChanged: (selected) =>
+                      onSelectionChanged!(selected ?? false),
+                ),
               ),
         title: onSelectionChanged == null
             ? Text(categoryData.name)

@@ -3,7 +3,6 @@ import 'package:budgetiser/categories/screens/category_form.dart';
 import 'package:budgetiser/categories/widgets/category_tree.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
-import 'package:budgetiser/shared/widgets/picker/selectable/multi_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -15,8 +14,7 @@ class CategoryPicker extends StatefulWidget {
   })  : assert(onCategoryPickedCallback != null),
         onCategoryPickedCallbackNullable = null,
         onCategoryPickedCallbackMulti = null,
-        initialValues = null,
-        showHierarchy = false;
+        initialValues = null;
 
   const CategoryPicker.singleNullable({
     super.key,
@@ -25,8 +23,7 @@ class CategoryPicker extends StatefulWidget {
   })  : assert(onCategoryPickedCallbackNullable != null),
         onCategoryPickedCallback = null,
         onCategoryPickedCallbackMulti = null,
-        initialValues = null,
-        showHierarchy = false;
+        initialValues = null;
 
   const CategoryPicker.multi({
     super.key,
@@ -35,18 +32,7 @@ class CategoryPicker extends StatefulWidget {
     this.initialValues,
   })  : assert(onCategoryPickedCallbackMulti != null),
         onCategoryPickedCallback = null,
-        onCategoryPickedCallbackNullable = null,
-        showHierarchy = false;
-
-  const CategoryPicker.multiTree({
-    super.key,
-    required this.onCategoryPickedCallbackMulti,
-    this.blacklistedValues,
-    this.initialValues,
-  })  : assert(onCategoryPickedCallbackMulti != null),
-        onCategoryPickedCallback = null,
-        onCategoryPickedCallbackNullable = null,
-        showHierarchy = true;
+        onCategoryPickedCallbackNullable = null;
 
   final Function(TransactionCategory)? onCategoryPickedCallback;
   final Function(TransactionCategory? selected)?
@@ -56,17 +42,12 @@ class CategoryPicker extends StatefulWidget {
 
   final List<TransactionCategory>? blacklistedValues;
   final List<TransactionCategory>? initialValues;
-  final bool showHierarchy;
 
   @override
   State<CategoryPicker> createState() => _CategoryPickerState();
 }
 
 class _CategoryPickerState extends State<CategoryPicker> {
-  // TODO:
-  // return Consumer<CategoryModel>(
-  // builder: (context, model, child) {
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<TransactionCategory>>(
@@ -96,18 +77,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
         }
 
         if (widget.onCategoryPickedCallbackMulti != null) {
-          if (widget.showHierarchy) {
-            return _CategoryTreeMultiPicker(
-              heading: 'Select Categories',
-              onPickedCallback: widget.onCategoryPickedCallbackMulti!,
-              possibleValues: availableCategories,
-              initialValues: widget.initialValues,
-              noDataButton: availableCategories.isEmpty
-                  ? createCategoryButton(context)
-                  : null,
-            );
-          }
-          return GeneralMultiPicker<TransactionCategory>(
+          return _CategoryTreeMultiPicker(
             heading: 'Select Categories',
             onPickedCallback: widget.onCategoryPickedCallbackMulti!,
             possibleValues: availableCategories,
