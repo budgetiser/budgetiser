@@ -5,6 +5,8 @@ import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/core/navigation_bar.dart';
 import 'package:budgetiser/core/routes.dart';
+import 'package:budgetiser/settings/services/setting_app_color.dart';
+import 'package:budgetiser/settings/services/setting_currency.dart';
 import 'package:budgetiser/settings/services/settings_stream.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +35,7 @@ Future<void> main() async {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.system;
+  String _appColor = 'system';
   int _dynamicColorRefreshKey = 0;
   bool _refreshDynamicColorsOnResume = false;
 
@@ -42,6 +45,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     SettingsStreamClass.instance.settingsStream.listen(changeAppTheme);
     SettingsStreamClass.instance.pushGetSettingsStream();
+    SettingsCurrencyHandler.instance.loadCurrency();
+    AppColorSetting.instance.appColorStream.listen(changeAppColor);
+    AppColorSetting.instance.pushGetAppColorStream();
   }
 
   @override
@@ -71,6 +77,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     });
   }
 
+  void changeAppColor(String appColor) {
+    setState(() {
+      _appColor = appColor;
+    });
+  }
+
   static final _defaultLightColorScheme = ColorScheme.fromSwatch(
     primarySwatch: Colors.blue,
   );
@@ -80,11 +92,44 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     brightness: Brightness.dark,
   );
 
+  Color _fixedAppColor() {
+    switch (_appColor) {
+      case 'blue':
+        return Colors.blue;
+      case 'green':
+        return Colors.green;
+      case 'orange':
+        return Colors.orange;
+      case 'purple':
+        return Colors.purple;
+      case 'red':
+        return Colors.red;
+      case 'teal':
+        return Colors.teal;
+      default:
+        return Colors.blue;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       key: ValueKey(_dynamicColorRefreshKey),
       builder: (lightColorScheme, darkColorScheme) {
+        final useDynamicColor = _appColor == 'system';
+        final selectedColor = _fixedAppColor();
+        final appLightColorScheme = useDynamicColor
+            ? (lightColorScheme ?? _defaultLightColorScheme)
+            : ColorScheme.fromSeed(
+                seedColor: selectedColor,
+                brightness: Brightness.light,
+              );
+        final appDarkColorScheme = useDynamicColor
+            ? (darkColorScheme ?? _defaultDarkColorScheme)
+            : ColorScheme.fromSeed(
+                seedColor: selectedColor,
+                brightness: Brightness.dark,
+              );
         return MaterialApp(
           title: 'Budgetiser',
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -93,11 +138,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           ],
           themeMode: _themeMode,
           theme: ThemeData(
-            colorScheme: lightColorScheme ?? _defaultLightColorScheme,
+            colorScheme: appLightColorScheme,
             listTileTheme: customListTileTheme(),
           ),
           darkTheme: ThemeData(
-            colorScheme: darkColorScheme ?? _defaultDarkColorScheme,
+            colorScheme: appDarkColorScheme,
             listTileTheme: customListTileTheme(),
           ),
           builder: (context, child) => AccessibilityTools(

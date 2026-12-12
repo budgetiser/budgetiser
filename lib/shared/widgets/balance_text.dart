@@ -2,7 +2,7 @@ import 'package:budgetiser/settings/services/setting_currency.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class BalanceText extends StatefulWidget {
+class BalanceText extends StatelessWidget {
   /// Widget to display a currency number with the correct currency symbol.
   /// Number is colored based on the [value]
   const BalanceText(
@@ -16,57 +16,39 @@ class BalanceText extends StatefulWidget {
   final bool hasPrefix;
   final bool isColored;
 
-  @override
-  State<BalanceText> createState() => _BalanceTextState();
-}
-
-class _BalanceTextState extends State<BalanceText> {
   static final NumberFormat _numberFormat = NumberFormat('#,##0.00', 'de_DE');
-
-  String currency = SettingsCurrencyHandler().defaultCurrency;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCurrency();
-  }
-
-  Future<void> _loadCurrency() async {
-    final awaitedCurrency = await SettingsCurrencyHandler().getCurrency();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      currency = awaitedCurrency;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     TextStyle textStyle = Theme.of(context).textTheme.bodyMedium!;
     String prefix = '';
-    if (widget.value >= 0) {
-      if (widget.isColored) {
+    if (value >= 0) {
+      if (isColored) {
         textStyle = textStyle.copyWith(
           color: Colors.green,
         );
       }
-      if (widget.hasPrefix) {
+      if (hasPrefix) {
         prefix = '+ ';
       }
     } else {
-      if (widget.isColored) {
+      if (isColored) {
         textStyle = textStyle.copyWith(
           color: Colors.red,
         );
       }
-      if (widget.hasPrefix) {
+      if (hasPrefix) {
         prefix = '- ';
       }
     }
-    return Text(
-      '$prefix${_numberFormat.format(widget.value.abs())} $currency',
-      style: textStyle,
+    return ValueListenableBuilder<String>(
+      valueListenable: SettingsCurrencyHandler.instance.currencyNotifier,
+      builder: (context, currency, child) {
+        return Text(
+          '$prefix${_numberFormat.format(value.abs())} $currency',
+          style: textStyle,
+        );
+      },
     );
   }
 }
