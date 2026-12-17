@@ -1,3 +1,4 @@
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,7 +12,7 @@ class NotesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     onInit();
 
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text(
           'Notes',

@@ -12,6 +12,7 @@ import 'package:budgetiser/shared/widgets/actionButtons/cancel_action_button.dar
 import 'package:budgetiser/shared/widgets/forms/custom_input_field.dart';
 import 'package:budgetiser/shared/widgets/forms/screen_forms.dart';
 import 'package:budgetiser/shared/widgets/picker/date_picker.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
 import 'package:budgetiser/transactions/widgets/visualize_transaction.dart';
 
@@ -129,7 +130,7 @@ class _TransactionFormState extends State<TransactionForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: hasInitialData
             ? const Text('Edit Transaction')

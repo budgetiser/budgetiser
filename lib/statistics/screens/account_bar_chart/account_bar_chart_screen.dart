@@ -3,6 +3,7 @@ import 'package:budgetiser/accounts/screens/account_form.dart';
 import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -47,7 +48,7 @@ class _AccountBarChartScreenState extends State<AccountBarChartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Accounts'),
         actions: [

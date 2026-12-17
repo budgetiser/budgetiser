@@ -427,6 +427,68 @@ class TransactionModel extends ChangeNotifier {
     return transactions;
   }
 
+  Future<List<SingleTransaction>> getFilteredTransactions({
+    required DateTimeRange dateTimeRange,
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+    required List<Account> fullAccountList,
+  }) async {
+    var timelineTask = TimelineTask(filterKey: 'getFilterByMonth')
+      ..start('get filter by month ${dateAsYYYYMM(dateTimeRange.start)}');
+    final db = await DatabaseHelper.instance.database;
+
+    final categoryIds = categories?.map((category) => category.id).toList();
+    final categoryFilter = categoryIds == null || categoryIds.isEmpty
+        ? null
+        : categoryIds.join(', ');
+    final accountIds = accounts?.map((account) => account.id).toList();
+    final accountFilter =
+        accountIds == null || accountIds.isEmpty ? null : accountIds.join(', ');
+
+    timelineTask.start('sql');
+    List<Map<String, dynamic>> mapSingle = await db.rawQuery(
+      // TODO: archived ?
+      // query only for account1, account2 needs to be fetched separately
+      '''SELECT *, category.icon AS category_icon, category.color AS category_color, category.id AS category_id, category.name AS category_name,
+      singleTransaction.description AS description, singleTransaction.id AS id
+
+      FROM singleTransaction, category
+
+      WHERE category.id = singleTransaction.category_id
+      AND date >= ? AND date <= ?
+      ${accountFilter != null ? "AND (account1_id IN ($accountFilter) OR account2_id IN ($accountFilter))" : ""}
+      ${categoryFilter != null ? "AND category_id IN ($categoryFilter)" : ""}
+      ''',
+      [
+        dateTimeRange.start.millisecondsSinceEpoch,
+        dateTimeRange.end.millisecondsSinceEpoch,
+      ],
+    );
+
+    timelineTask
+      ..finish()
+      ..start('mapping');
+
+    List<SingleTransaction> transactions = [];
+    for (int i = 0; i < mapSingle.length; i++) {
+      transactions
+          .add(await _mapToSingleTransaction(mapSingle[i], fullAccountList));
+    }
+    timelineTask
+      ..finish()
+      ..start('sorting');
+    transactions.sort((a, b) {
+      final aDay = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDay = DateTime(b.date.year, b.date.month, b.date.day);
+      final dayOrder = bDay.compareTo(aDay);
+      return dayOrder == 0 ? b.date.compareTo(a.date) : dayOrder;
+    });
+    timelineTask
+      ..finish()
+      ..finish();
+    return transactions;
+  }
+
   Future<List<SingleTransaction>> getFilteredTransactionsByMonth({
     required DateTime inMonth,
     List<Account>? accounts,
@@ -461,7 +523,7 @@ class TransactionModel extends ChangeNotifier {
       ''',
       [
         firstOfMonth(inMonth).millisecondsSinceEpoch,
-        lastSecondOfMonth(inMonth),
+        lastSecondOfMonth(inMonth).millisecondsSinceEpoch,
       ],
     );
 

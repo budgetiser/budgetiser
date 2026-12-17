@@ -1,6 +1,7 @@
 import 'package:budgetiser/settings/appearance/app_color_setting_tile.dart';
 import 'package:budgetiser/settings/appearance/select_currency_list_tile.dart';
 import 'package:budgetiser/settings/appearance/theme_setting_tile.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppearanceScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class AppearanceScreen extends StatefulWidget {
 class _AppearanceScreenState extends State<AppearanceScreen> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(title: const Text('Appearance')),
       body: ListView(
         children: [

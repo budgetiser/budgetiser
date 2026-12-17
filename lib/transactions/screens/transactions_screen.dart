@@ -11,6 +11,7 @@ import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/transactions/screens/transaction_form.dart';
 import 'package:budgetiser/transactions/widgets/transaction_item.dart';
 import 'package:flutter/services.dart';
@@ -227,7 +228,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       return body;
     }
 
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Transactions'),
         actions: _buildStandaloneAppBarActions(),

@@ -1,6 +1,7 @@
 import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/picker/month_picker.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/statistics/screens/line_chart_stat/line_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +26,7 @@ class _LineChartStatScreenState extends State<LineChartStatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(title: const Text('Accounts Line Chart')),
       body: Padding(
         padding: const EdgeInsets.all(8.0),

@@ -1,5 +1,6 @@
 import 'package:budgetiser/shared/widgets/picker/icon_color/color_list.dart';
 import 'package:budgetiser/shared/widgets/picker/icon_color/icon_list.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
 class IconColorDialog extends StatefulWidget {
@@ -45,7 +46,7 @@ class _IconColorDialogState extends State<IconColorDialog> {
               FocusManager.instance.primaryFocus?.unfocus();
             }
           });
-          return Scaffold(
+          return SafeScaffold(
             appBar: AppBar(
               title: const Text('Choose Appearance'),
               actions: [

@@ -3,6 +3,7 @@ import 'package:budgetiser/notes/screens/notes_screen.dart';
 import 'package:budgetiser/settings/appearance/appearance_screen.dart';
 import 'package:budgetiser/settings/screens/about.dart';
 import 'package:budgetiser/settings/screens/danger_zone.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -87,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     );
 
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: body,
     );

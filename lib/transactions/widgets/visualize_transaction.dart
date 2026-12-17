@@ -64,7 +64,7 @@ class _VisualizeTransactionState extends State<VisualizeTransaction> {
                 widget.value!,
                 hasPrefix: false,
               ),
-              SizedBox(width: 60), // same width as ArrowIcon
+              const SizedBox(width: 60), // same width as ArrowIcon
               BalanceText(
                 widget.account1!.balance + widget.value!,
               ),
@@ -102,18 +102,17 @@ class _VisualizeTransactionState extends State<VisualizeTransaction> {
           // text for double account transactions
           // text is not aligned with icons perfectly, because the text width is not known (columns needed)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              BalanceText(
+              _balanceSlot(
                 widget.account1!.balance - widget.value!,
               ),
-              SizedBox(width: 60), // same width as ArrowIcon
-              BalanceText(
+              const SizedBox(width: 60), // same width as ArrowIcon
+              _balanceSlot(
                 widget.value!,
                 hasPrefix: false,
               ),
-              SizedBox(width: 60), // same width as ArrowIcon
-              BalanceText(
+              const SizedBox(width: 60), // same width as ArrowIcon
+              _balanceSlot(
                 widget.account2!.balance + widget.value!,
               ),
             ],

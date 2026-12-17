@@ -6,6 +6,7 @@ import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:grouped_list/grouped_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -89,7 +90,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     if (widget.embedded) return body;
 
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Budgets'),
         actions: const [],
