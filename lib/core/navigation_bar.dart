@@ -34,24 +34,88 @@ class NavBar extends StatefulWidget {
   State<NavBar> createState() => _NavBarState();
 }
 
-class _NavBarState extends State<NavBar> {
+class _NavBarState extends State<NavBar> with TickerProviderStateMixin {
   int _selectedIndex = 0;
   _ManageScreen _selectedManageScreen = _ManageScreen.accounts;
+  late final TabController _manageTabController;
   _AnalyzeScreen _selectedAnalyzeScreen = _AnalyzeScreen.statistics;
+  late final TabController _analyzeTabController;
   SortedByEnum _accountSort = SortedByEnum.numberDescending;
   List<Account> _transactionAccountsFilter = [];
   List<TransactionCategory> _transactionCategoriesFilter = [];
+  final TextEditingController _transactionSearchController =
+      TextEditingController();
+  String _transactionSearchQuery = '';
+  bool _isTransactionSearchOpen = false;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
+    _manageTabController = TabController(
+      length: _ManageScreen.values.length,
+      vsync: this,
+    );
+    _manageTabController.addListener(_syncManageScreenSelection);
+    _analyzeTabController = TabController(
+      length: _AnalyzeScreen.values.length,
+      vsync: this,
+    );
+    _analyzeTabController.addListener(_syncAnalyzeScreenSelection);
     _loadAccountSort();
   }
 
   void _selectMainIndex(int index) {
     setState(() {
       _selectedIndex = index;
+    });
+  }
+
+  @override
+  void dispose() {
+    _manageTabController.removeListener(_syncManageScreenSelection);
+    _manageTabController.dispose();
+    _analyzeTabController.removeListener(_syncAnalyzeScreenSelection);
+    _analyzeTabController.dispose();
+    _transactionSearchController.dispose();
+    super.dispose();
+  }
+
+  void _syncManageScreenSelection() {
+    final selectedScreen = _ManageScreen.values[_manageTabController.index];
+    if (_selectedManageScreen == selectedScreen) {
+      return;
+    }
+    setState(() {
+      _selectedManageScreen = selectedScreen;
+    });
+  }
+
+  void _syncAnalyzeScreenSelection() {
+    final selectedScreen = _AnalyzeScreen.values[_analyzeTabController.index];
+    if (_selectedAnalyzeScreen == selectedScreen) {
+      return;
+    }
+    setState(() {
+      _selectedAnalyzeScreen = selectedScreen;
+    });
+  }
+
+  void _onTransactionSearchChanged(String value) {
+    final searchQuery = value.trim();
+    if (searchQuery == _transactionSearchQuery) {
+      return;
+    }
+    setState(() {
+      _transactionSearchQuery = searchQuery;
+    });
+  }
+
+  void _closeTransactionSearch() {
+    _transactionSearchController.clear();
+    setState(() {
+      _transactionSearchQuery = '';
+      _isTransactionSearchOpen = false;
     });
   }
 
@@ -155,6 +219,20 @@ class _NavBarState extends State<NavBar> {
 
     if (_selectedIndex == 2) {
       return [
+        if (_isTransactionSearchOpen)
+          IconButton(
+            tooltip: 'Close search',
+            icon: const Icon(Icons.close),
+            onPressed: _closeTransactionSearch,
+          )
+        else
+          IconButton(
+            tooltip: 'Search transactions',
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              setState(() => _isTransactionSearchOpen = true);
+            },
+          ),
         Semantics(
           label: 'filter by category',
           child: IconButton(
@@ -215,50 +293,62 @@ class _NavBarState extends State<NavBar> {
   }
 
   Widget _buildManageScreenSelector() {
-    return SegmentedButton<_ManageScreen>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(
-          value: _ManageScreen.accounts,
-          icon: Icon(Icons.account_balance),
-          label: Text('Accounts'),
+    return TabBar(
+      controller: _manageTabController,
+      tabs: const [
+        Tab(
+          height: 48,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.account_balance),
+              SizedBox(width: 8),
+              Text('Accounts'),
+            ],
+          ),
         ),
-        ButtonSegment(
-          value: _ManageScreen.categories,
-          icon: Icon(Icons.category_outlined),
-          label: Text('Categories'),
+        Tab(
+          height: 48,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.category_outlined),
+              SizedBox(width: 8),
+              Text('Categories'),
+            ],
+          ),
         ),
       ],
-      selected: {_selectedManageScreen},
-      onSelectionChanged: (selection) {
-        setState(() {
-          _selectedManageScreen = selection.first;
-        });
-      },
     );
   }
 
   Widget _buildAnalyzeScreenSelector() {
-    return SegmentedButton<_AnalyzeScreen>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(
-          value: _AnalyzeScreen.statistics,
-          icon: Icon(Icons.bar_chart),
-          label: Text('Statistics'),
+    return TabBar(
+      controller: _analyzeTabController,
+      tabs: const [
+        Tab(
+          height: 48,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.bar_chart),
+              SizedBox(width: 8),
+              Text('Statistics'),
+            ],
+          ),
         ),
-        ButtonSegment(
-          value: _AnalyzeScreen.budgets,
-          icon: Icon(Icons.account_balance_wallet),
-          label: Text('Budgets'),
+        Tab(
+          height: 48,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.account_balance_wallet),
+              SizedBox(width: 8),
+              Text('Budgets'),
+            ],
+          ),
         ),
       ],
-      selected: {_selectedAnalyzeScreen},
-      onSelectionChanged: (selection) {
-        setState(() {
-          _selectedAnalyzeScreen = selection.first;
-        });
-      },
     );
   }
 
@@ -280,16 +370,29 @@ class _NavBarState extends State<NavBar> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: _selectedIndex == 1
-            ? const Text('Manage')
-            : Text(
-                [
-                  'Home',
-                  'Manage',
-                  'Transactions',
-                  'Analyze',
-                ][_selectedIndex],
-              ),
+        title: _selectedIndex == 2 && _isTransactionSearchOpen
+            ? TextField(
+                controller: _transactionSearchController,
+                autofocus: true,
+                textAlignVertical: TextAlignVertical.center,
+                decoration: const InputDecoration(
+                  hintText: 'Search transactions',
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onChanged: _onTransactionSearchChanged,
+              )
+            : _selectedIndex == 1
+                ? const Text('Manage')
+                : Text(
+                    [
+                      'Home',
+                      'Manage',
+                      'Transactions',
+                      'Analyze',
+                    ][_selectedIndex],
+                  ),
         actions: _buildAppBarActions(),
       ),
       bottomNavigationBar: BottomNavigationBar(
@@ -358,20 +461,24 @@ class _NavBarState extends State<NavBar> {
             Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Center(
-                    child: _buildManageScreenSelector(),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: _buildManageScreenSelector(),
                 ),
                 Expanded(
-                  child: IndexedStack(
-                    index: _selectedManageScreen.index,
+                  child: TabBarView(
+                    controller: _manageTabController,
                     children: [
-                      AccountScreen(
-                        currentSort: _accountSort,
-                        onViewTransactions: _showTransactionsForAccount,
+                      _KeepAlivePage(
+                        key: const ValueKey(_ManageScreen.accounts),
+                        child: AccountScreen(
+                          currentSort: _accountSort,
+                          onViewTransactions: _showTransactionsForAccount,
+                        ),
                       ),
-                      const CategoriesScreen(embedded: true),
+                      const _KeepAlivePage(
+                        key: ValueKey(_ManageScreen.categories),
+                        child: CategoriesScreen(embedded: true),
+                      ),
                     ],
                   ),
                 ),
@@ -380,24 +487,30 @@ class _NavBarState extends State<NavBar> {
             TransactionsScreen(
               initialAccountsFilter: _transactionAccountsFilter,
               initialCategoriesFilter: _transactionCategoriesFilter,
+              searchQuery: _transactionSearchQuery,
+              onSearchQueryChanged: _onTransactionSearchChanged,
               embedded: true,
             ),
             Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Center(
-                    child: _buildAnalyzeScreenSelector(),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: _buildAnalyzeScreenSelector(),
                 ),
                 Expanded(
-                  child: IndexedStack(
-                    index: _selectedAnalyzeScreen.index,
+                  child: TabBarView(
+                    controller: _analyzeTabController,
                     children: [
-                      StatsOverview(
-                        onViewTransactions: _showTransactionsForAccount,
+                      _KeepAlivePage(
+                        key: const ValueKey(_AnalyzeScreen.statistics),
+                        child: StatsOverview(
+                          onViewTransactions: _showTransactionsForAccount,
+                        ),
                       ),
-                      const BudgetScreen(embedded: true),
+                      const _KeepAlivePage(
+                        key: ValueKey(_AnalyzeScreen.budgets),
+                        child: BudgetScreen(embedded: true),
+                      ),
                     ],
                   ),
                 ),
@@ -407,5 +520,29 @@ class _NavBarState extends State<NavBar> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAlivePage extends StatefulWidget {
+  const _KeepAlivePage({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin<_KeepAlivePage> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

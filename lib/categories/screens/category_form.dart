@@ -165,7 +165,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   await categoryModel.createCategory(a);
                 }
                 if (!mounted) return;
-                navigator.pop();
+                navigator.pop(true);
               }
             },
             label: const Text('Save'),

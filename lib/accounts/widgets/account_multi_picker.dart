@@ -42,14 +42,14 @@ class _AccountMultiPickerState extends State<AccountMultiPicker> {
           initialValues: widget.initialValues,
           noDataButton: snapshot.data!.isEmpty
               ? TextButton(
-                  onPressed: () {
-                    Navigator.of(context)
-                        .pop(); // pop dialog, so that after creation the not reloaded dialog is not visible (todo: reload dialog directly)
-                    Navigator.of(context).push(
+                  onPressed: () async {
+                    final wasCreated = await Navigator.of(context).push<bool>(
                       MaterialPageRoute(
                         builder: (context) => const AccountForm(),
                       ),
                     );
+                    if (!mounted || wasCreated != true) return;
+                    setState(() {});
                   },
                   child: const Text(
                     'Create an Account',
