@@ -295,8 +295,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             transactionCount,
           ),
         ),
-        SliverFixedExtentList(
-          itemExtent: _TransactionTimelineLayout.transactionRowExtent,
+        SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               final dayIndex = _daySectionIndexForTransaction(
@@ -395,7 +394,8 @@ class _MonthScrollbarState extends State<_MonthScrollbar>
       _TransactionTimelineLayout.monthDividerExtent +
       _TransactionTimelineLayout.monthHeaderExtent +
       month.value.values.fold(0, (total, count) => total + count) *
-          _TransactionTimelineLayout.transactionRowExtent;
+          _TransactionTimelineLayout.transactionRowExtent +
+      month.value.length * _TransactionTimelineLayout.dayLabelAdditionalExtent;
 
   List<double> get _monthExtents => _months.map(_monthExtent).toList();
 
@@ -824,7 +824,8 @@ class _MonthScrollbarPainter extends CustomPainter {
 class _TransactionTimelineLayout {
   static const double monthDividerExtent = 1;
   static const double monthHeaderExtent = 48;
-  static const double transactionRowExtent = 84;
+  static const double transactionRowExtent = 68;
+  static const double dayLabelAdditionalExtent = 16;
   static const int pageSize = 64;
 }
 
@@ -958,49 +959,62 @@ class _PagedTransactionCell extends StatelessWidget {
             transactionCount) {
       unawaited(_prefetchPage(pageIndex + 1));
     }
-    return AnimatedBuilder(
-      animation: pageCache,
-      builder: (context, child) => FutureBuilder<List<SingleTransaction>>(
-        future: pageCache.loadPage(
-          date: date,
-          pageIndex: pageIndex,
-          transactionModel: transactionModel,
-          fullAccountList: fullAccountList,
-          accountsFilter: accountsFilter,
-          categoriesFilter: categoriesFilter,
-        ),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return rowIndex == 0
-                ? const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const SizedBox.expand();
-          }
-          if (snapshot.hasError) {
-            return rowIndex == 0
-                ? Center(
-                    child: TextButton.icon(
-                      onPressed: () => pageCache.retryPage(
-                        date: date,
-                        pageIndex: pageIndex,
-                        accountsFilter: accountsFilter,
-                        categoriesFilter: categoriesFilter,
+    final rowExtent = _TransactionTimelineLayout.transactionRowExtent +
+        (dayLabel == null
+            ? 0
+            : _TransactionTimelineLayout.dayLabelAdditionalExtent);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: rowExtent),
+      child: AnimatedBuilder(
+        animation: pageCache,
+        builder: (context, child) => FutureBuilder<List<SingleTransaction>>(
+          future: pageCache.loadPage(
+            date: date,
+            pageIndex: pageIndex,
+            transactionModel: transactionModel,
+            fullAccountList: fullAccountList,
+            accountsFilter: accountsFilter,
+            categoriesFilter: categoriesFilter,
+          ),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return rowIndex == 0
+                  ? SizedBox(
+                      height: rowExtent,
+                      child: const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                  )
-                : const SizedBox.expand();
-          }
-          if (rowIndex >= snapshot.data!.length) {
-            return const SizedBox.expand();
-          }
-          return TransactionItem(
-            transactionData: snapshot.data![rowIndex],
-            dayLabel: dayLabel,
-          );
-        },
+                    )
+                  : SizedBox(height: rowExtent);
+            }
+            if (snapshot.hasError) {
+              return rowIndex == 0
+                  ? SizedBox(
+                      height: rowExtent,
+                      child: Center(
+                        child: TextButton.icon(
+                          onPressed: () => pageCache.retryPage(
+                            date: date,
+                            pageIndex: pageIndex,
+                            accountsFilter: accountsFilter,
+                            categoriesFilter: categoriesFilter,
+                          ),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ),
+                    )
+                  : SizedBox(height: rowExtent);
+            }
+            if (rowIndex >= snapshot.data!.length) {
+              return SizedBox(height: rowExtent);
+            }
+            return TransactionItem(
+              transactionData: snapshot.data![rowIndex],
+              dayLabel: dayLabel,
+            );
+          },
+        ),
       ),
     );
   }
