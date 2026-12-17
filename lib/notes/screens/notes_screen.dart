@@ -1,5 +1,4 @@
-import 'package:budgetiser/core/drawer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class NotesScreen extends StatelessWidget {
@@ -48,7 +47,6 @@ class NotesScreen extends StatelessWidget {
           ),
         ],
       ),
-      drawer: const CreateDrawer(),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Semantics(

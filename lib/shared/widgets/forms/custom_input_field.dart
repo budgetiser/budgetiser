@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CustomInputFieldBorder extends StatelessWidget {
   /// Border with the (nearly) same style as an TextInputField border for custom children

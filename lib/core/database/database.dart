@@ -14,8 +14,8 @@ import 'package:budgetiser/shared/services/recently_used.dart';
 import 'package:budgetiser/shared/utils/data_types_utils.dart';
 import 'package:budgetiser/shared/utils/sql_utils.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -34,7 +34,7 @@ class DatabaseHelper {
   final recentlyUsedAccount = RecentlyUsed<Account>();
   final recentlyUsedCategory = RecentlyUsed<TransactionCategory>();
 
-  static const int currentDatabaseVersion = 4;
+  static const int currentDatabaseVersion = 5;
 
   Future<Database> get database async =>
       _database ??= await initializeDatabase();

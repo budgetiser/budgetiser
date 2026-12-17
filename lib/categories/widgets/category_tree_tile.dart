@@ -1,6 +1,5 @@
 import 'package:budgetiser/core/database/models/category.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 const Duration _kExpand = Duration(milliseconds: 200);
 
@@ -57,6 +56,8 @@ class CategoryTreeTile extends StatefulWidget {
     this.children = const <Widget>[],
     this.contentPadding = const EdgeInsets.fromLTRB(8, 0, 8, 0),
     this.initiallyExpanded = false,
+    this.selectionState,
+    this.onSelectionChanged,
   });
 
   final TransactionCategory categoryData;
@@ -64,6 +65,8 @@ class CategoryTreeTile extends StatefulWidget {
   final List<Widget> children;
   final EdgeInsets contentPadding;
   final bool initiallyExpanded;
+  final bool? selectionState;
+  final ValueChanged<bool>? onSelectionChanged;
 
   @override
   State<CategoryTreeTile> createState() => _CategoryTreeTileState();
@@ -114,12 +117,6 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
   }
 
   void _toggleExpansion() {
-    final TextDirection textDirection =
-        WidgetsLocalizations.of(context).textDirection;
-    final MaterialLocalizations localizations =
-        MaterialLocalizations.of(context);
-    final String stateHint =
-        _isExpanded ? localizations.expandedHint : localizations.collapsedHint;
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {
@@ -134,7 +131,6 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
       }
       PageStorage.maybeOf(context)?.writeState(context, _isExpanded);
     });
-    SemanticsService.announce(stateHint, textDirection);
   }
 
   Widget? _buildIcon(BuildContext context) {
@@ -161,12 +157,48 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Semantics(
-            label: widget.categoryData.name,
+            label: widget.onSelectionChanged == null
+                ? 'Category ${widget.categoryData.name}'
+                : 'Select ${widget.categoryData.name} category',
+            checked: widget.onSelectionChanged == null
+                ? null
+                : widget.selectionState == true,
+            mixed: widget.onSelectionChanged == null
+                ? null
+                : widget.selectionState == null,
+            button: widget.onSelectionChanged != null,
+            onTap: widget.onSelectionChanged == null
+                ? widget.onTap == null
+                    ? null
+                    : () => widget.onTap!(widget.categoryData)
+                : () => widget.onSelectionChanged!(
+                      widget.selectionState != true,
+                    ),
             child: ListTile(
-              onTap: () => widget.onTap?.call(widget.categoryData),
+              onTap: widget.onSelectionChanged == null
+                  ? () => widget.onTap?.call(widget.categoryData)
+                  : () =>
+                      widget.onSelectionChanged!(widget.selectionState != true),
               contentPadding: widget.contentPadding,
-              leading: Icon(widget.categoryData.icon),
-              title: Text(widget.categoryData.name),
+              leading: widget.onSelectionChanged == null
+                  ? Icon(widget.categoryData.icon)
+                  : ExcludeSemantics(
+                      child: Checkbox(
+                        tristate: true,
+                        value: widget.selectionState,
+                        onChanged: (selected) =>
+                            widget.onSelectionChanged!(selected ?? false),
+                      ),
+                    ),
+              title: widget.onSelectionChanged == null
+                  ? Text(widget.categoryData.name)
+                  : Row(
+                      children: [
+                        Icon(widget.categoryData.icon),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(widget.categoryData.name)),
+                      ],
+                    ),
               iconColor: widget.categoryData.color,
               textColor: widget.categoryData.color,
               subtitle:
@@ -180,10 +212,22 @@ class _CategoryTreeTileState extends State<CategoryTreeTile>
               trailing: SizedBox(
                 height: 50,
                 width: 50,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => _toggleExpansion(),
-                  child: _buildTrailingIcon(context),
+                child: Semantics(
+                  label: _isExpanded
+                      ? 'Collapse ${widget.categoryData.name}'
+                      : 'Expand ${widget.categoryData.name}',
+                  hint:
+                      _isExpanded ? 'Hide subcategories' : 'Show subcategories',
+                  expanded: _isExpanded,
+                  button: true,
+                  onTap: _toggleExpansion,
+                  child: ExcludeSemantics(
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _toggleExpansion,
+                      child: _buildTrailingIcon(context),
+                    ),
+                  ),
                 ),
               ),
             ),

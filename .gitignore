@@ -14,5 +14,7 @@
 .packages
 .pub-cache/
 .pub/
-/build/
+build/
 /android/app/.cxx
+android/.kotlin/sessions/
+.widget_preview/

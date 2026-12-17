@@ -3,7 +3,7 @@ import 'package:budgetiser/core/database/models/budget.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/core/database/temporary_data/dataset.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PerformanceTestDataset extends DemoDataset {
   static final PerformanceTestDataset _instance =
@@ -27,7 +27,7 @@ class PerformanceTestDataset extends DemoDataset {
 
   List<Account> generateAccounts() {
     return List<Account>.generate(
-      1000,
+      100,
       (int index) {
         index++; // db starts with index 1
         return Account(

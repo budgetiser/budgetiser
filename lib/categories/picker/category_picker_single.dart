@@ -1,7 +1,7 @@
 import 'package:budgetiser/categories/widgets/category_tree.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/selectable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CategoryPickerSingle extends StatefulWidget {
   const CategoryPickerSingle({

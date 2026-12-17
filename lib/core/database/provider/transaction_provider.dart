@@ -10,7 +10,7 @@ import 'package:budgetiser/shared/services/profiler.dart';
 import 'package:budgetiser/shared/services/recently_used.dart';
 import 'package:budgetiser/shared/utils/date_utils.dart';
 import 'package:budgetiser/shared/utils/sql_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 class TransactionModel extends ChangeNotifier {
@@ -88,6 +88,7 @@ class TransactionModel extends ChangeNotifier {
         id: mapItem['category_id'],
         name: mapItem['category_name'],
         color: Color(mapItem['category_color']),
+        // ignore: non_const_argument_for_const_parameter
         icon: IconData(mapItem['category_icon'], fontFamily: 'MaterialIcons'),
       ),
       account: account1,
@@ -128,21 +129,12 @@ class TransactionModel extends ChangeNotifier {
         ]);
       }
 
-      if (transaction.account2 != null) {
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance - ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account.id],
-        );
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account2!.id],
-        );
-      } else {
-        await txn.rawUpdate(
-          'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
-          [transaction.value, transaction.account.id],
-        );
-      }
+      await _applyBalanceDelta(
+        txn,
+        account1ID: transaction.account.id,
+        account2ID: transaction.account2?.id,
+        value: transaction.value,
+      );
     });
 
     if (notify) {
@@ -156,39 +148,92 @@ class TransactionModel extends ChangeNotifier {
   }
 
   Future<void> deleteSingleTransaction(SingleTransaction transaction) async {
-    final db = await DatabaseHelper.instance.database;
-    if (transaction.account2 == null) {
-      await AccountModel().setAccountBalance(
-        transaction.account.id,
-        transaction.account.balance - transaction.value,
-      );
-    } else {
-      await AccountModel().setAccountBalance(
-        transaction.account.id,
-        transaction.account.balance + transaction.value,
-      );
-      await AccountModel().setAccountBalance(
-        transaction.account2!.id,
-        transaction.account2!.balance - transaction.value,
-      );
-    }
+    await deleteSingleTransactionById(transaction.id);
+  }
 
-    await db.delete(
-      'singleTransaction',
-      where: 'id = ?',
-      whereArgs: [transaction.id],
-    );
+  Future<void> deleteSingleTransactionById(int id) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (rows.isEmpty) {
+        throw Exception('Transaction id:$id not found');
+      }
+
+      final oldTransaction = rows.single;
+      await _applyBalanceDelta(
+        txn,
+        account1ID: oldTransaction['account1_id'] as int,
+        account2ID: oldTransaction['account2_id'] as int?,
+        value: -(oldTransaction['value'] as num).toDouble(),
+      );
+      await txn.delete(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
 
     notifyTransactionUpdate();
   }
 
-  Future<void> deleteSingleTransactionById(int id) async {
-    await deleteSingleTransaction(await getOneTransaction(id));
+  Future<void> updateSingleTransaction(SingleTransaction transaction) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'singleTransaction',
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
+      if (rows.isEmpty) {
+        throw Exception('Transaction id:${transaction.id} not found');
+      }
+
+      final oldTransaction = rows.single;
+      await _applyBalanceDelta(
+        txn,
+        account1ID: oldTransaction['account1_id'] as int,
+        account2ID: oldTransaction['account2_id'] as int?,
+        value: -((oldTransaction['value'] as num).toDouble()),
+      );
+      await txn.update(
+        'singleTransaction',
+        transaction.toMap(),
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
+      await _applyBalanceDelta(
+        txn,
+        account1ID: transaction.account.id,
+        account2ID: transaction.account2?.id,
+        value: transaction.value,
+      );
+    });
+
+    notifyTransactionUpdate();
+    recentlyUsedAccount.addItem(transaction.account.id.toString());
+    recentlyUsedCategory.addItem(transaction.category.id.toString());
   }
 
-  Future<void> updateSingleTransaction(SingleTransaction transaction) async {
-    await deleteSingleTransactionById(transaction.id);
-    await createSingleTransaction(transaction, notify: false);
+  Future<void> _applyBalanceDelta(
+    DatabaseExecutor db, {
+    required int account1ID,
+    required int? account2ID,
+    required double value,
+  }) async {
+    await db.rawUpdate(
+      'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
+      [account2ID == null ? value : -value, account1ID],
+    );
+    if (account2ID != null) {
+      await db.rawUpdate(
+        'UPDATE account SET balance = round(balance + ?, 2) WHERE id = ?',
+        [value, account2ID],
+      );
+    }
   }
 
   Future<SingleTransaction> getOneTransaction(int id) async {
@@ -275,6 +320,113 @@ class TransactionModel extends ChangeNotifier {
     return months;
   }
 
+  Future<Map<String, Map<String, int>>> getMonthlyDayCounts({
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    final whereClauses = <String>[];
+    final whereArguments = <Object>[];
+    final accountIds = accounts?.map((account) => account.id).toList();
+    if (accountIds != null && accountIds.isNotEmpty) {
+      final placeholders = List.filled(accountIds.length, '?').join(', ');
+      whereClauses.add(
+        '(account1_id IN ($placeholders) OR account2_id IN ($placeholders))',
+      );
+      whereArguments
+        ..addAll(accountIds)
+        ..addAll(accountIds);
+    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      final placeholders = List.filled(categoryIds.length, '?').join(', ');
+      whereClauses.add('category_id IN ($placeholders)');
+      whereArguments.addAll(categoryIds);
+    }
+
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        STRFTIME('%Y-%m', DATETIME(ROUND(date / 1000), 'unixepoch', 'localtime')) AS month,
+        STRFTIME('%Y-%m-%d', DATETIME(ROUND(date / 1000), 'unixepoch', 'localtime')) AS day,
+        COUNT(*) AS amount
+      FROM singleTransaction
+      ${whereClauses.isEmpty ? '' : 'WHERE ${whereClauses.join(' AND ')}'}
+      GROUP BY month, day
+      ORDER BY month DESC, day DESC
+    ''',
+      whereArguments,
+    );
+
+    final result = <String, Map<String, int>>{};
+    for (final row in rows) {
+      final month = row['month'] as String;
+      final day = row['day'] as String;
+      result.putIfAbsent(month, () => {})[day] = row['amount'] as int;
+    }
+    return result;
+  }
+
+  Future<List<SingleTransaction>> getFilteredTransactionsByDayPage({
+    required DateTime day,
+    required int pageSize,
+    required int offset,
+    required List<Account> fullAccountList,
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    final whereClauses = <String>[
+      'singleTransaction.date >= ?',
+      'singleTransaction.date < ?',
+    ];
+    final dayStart = DateTime(day.year, day.month, day.day);
+    final nextDay = DateTime(day.year, day.month, day.day + 1);
+    final whereArguments = <Object>[
+      dayStart.millisecondsSinceEpoch,
+      nextDay.millisecondsSinceEpoch,
+    ];
+    final accountIds = accounts?.map((account) => account.id).toList();
+    if (accountIds != null && accountIds.isNotEmpty) {
+      final placeholders = List.filled(accountIds.length, '?').join(', ');
+      whereClauses.add(
+        '(singleTransaction.account1_id IN ($placeholders) OR '
+        'singleTransaction.account2_id IN ($placeholders))',
+      );
+      whereArguments
+        ..addAll(accountIds)
+        ..addAll(accountIds);
+    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      final placeholders = List.filled(categoryIds.length, '?').join(', ');
+      whereClauses.add('singleTransaction.category_id IN ($placeholders)');
+      whereArguments.addAll(categoryIds);
+    }
+    whereArguments
+      ..add(pageSize)
+      ..add(offset);
+
+    final rows = await db.rawQuery(
+      '''SELECT singleTransaction.*, category.icon AS category_icon,
+      category.color AS category_color, category.id AS category_id,
+      category.name AS category_name
+      FROM singleTransaction
+      JOIN category ON category.id = singleTransaction.category_id
+      WHERE ${whereClauses.join(' AND ')}
+      ORDER BY singleTransaction.date DESC, singleTransaction.id DESC
+      LIMIT ? OFFSET ?
+      ''',
+      whereArguments,
+    );
+
+    final transactions = <SingleTransaction>[];
+    for (final row in rows) {
+      transactions.add(await _mapToSingleTransaction(row, fullAccountList));
+    }
+    return transactions;
+  }
+
   Future<List<SingleTransaction>> getFilteredTransactions({
     required DateTimeRange dateTimeRange,
     List<Account>? accounts,
@@ -285,21 +437,13 @@ class TransactionModel extends ChangeNotifier {
       ..start('get filter by month ${dateAsYYYYMM(dateTimeRange.start)}');
     final db = await DatabaseHelper.instance.database;
 
-    String? categoryFilter;
-    if (categories != null) {
-      categoryFilter = categories.fold(
-        null,
-        (previousValue, element) => '$previousValue, ${element.id.toString()}',
-      );
-    }
-
-    String? accountFilter;
-    if (accounts != null) {
-      accountFilter = accounts.fold(
-        null,
-        (previousValue, element) => '$previousValue, ${element.id.toString()}',
-      );
-    }
+    final categoryIds = categories?.map((category) => category.id).toList();
+    final categoryFilter = categoryIds == null || categoryIds.isEmpty
+        ? null
+        : categoryIds.join(', ');
+    final accountIds = accounts?.map((account) => account.id).toList();
+    final accountFilter =
+        accountIds == null || accountIds.isEmpty ? null : accountIds.join(', ');
 
     timelineTask.start('sql');
     List<Map<String, dynamic>> mapSingle = await db.rawQuery(
@@ -314,7 +458,6 @@ class TransactionModel extends ChangeNotifier {
       AND date >= ? AND date <= ?
       ${accountFilter != null ? "AND (account1_id IN ($accountFilter) OR account2_id IN ($accountFilter))" : ""}
       ${categoryFilter != null ? "AND category_id IN ($categoryFilter)" : ""}
-      
       ''',
       [
         dateTimeRange.start.millisecondsSinceEpoch,
@@ -335,7 +478,72 @@ class TransactionModel extends ChangeNotifier {
       ..finish()
       ..start('sorting');
     transactions.sort((a, b) {
-      return b.date.compareTo(a.date);
+      final aDay = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDay = DateTime(b.date.year, b.date.month, b.date.day);
+      final dayOrder = bDay.compareTo(aDay);
+      return dayOrder == 0 ? b.date.compareTo(a.date) : dayOrder;
+    });
+    timelineTask
+      ..finish()
+      ..finish();
+    return transactions;
+  }
+
+  Future<List<SingleTransaction>> getFilteredTransactionsByMonth({
+    required DateTime inMonth,
+    List<Account>? accounts,
+    List<TransactionCategory>? categories,
+    required List<Account> fullAccountList,
+  }) async {
+    var timelineTask = TimelineTask(filterKey: 'getFilterByMonth')
+      ..start('get filter by month ${dateAsYYYYMM(inMonth)}');
+    final db = await DatabaseHelper.instance.database;
+
+    final categoryIds = categories?.map((category) => category.id).toList();
+    final categoryFilter = categoryIds == null || categoryIds.isEmpty
+        ? null
+        : categoryIds.join(', ');
+    final accountIds = accounts?.map((account) => account.id).toList();
+    final accountFilter =
+        accountIds == null || accountIds.isEmpty ? null : accountIds.join(', ');
+
+    timelineTask.start('sql');
+    List<Map<String, dynamic>> mapSingle = await db.rawQuery(
+      // TODO: archived ?
+      // query only for account1, account2 needs to be fetched separately
+      '''SELECT *, category.icon AS category_icon, category.color AS category_color, category.id AS category_id, category.name AS category_name,
+      singleTransaction.description AS description, singleTransaction.id AS id
+
+      FROM singleTransaction, category
+
+      WHERE category.id = singleTransaction.category_id
+      AND date >= ? AND date <= ?
+      ${accountFilter != null ? "AND (account1_id IN ($accountFilter) OR account2_id IN ($accountFilter))" : ""}
+      ${categoryFilter != null ? "AND category_id IN ($categoryFilter)" : ""}
+      ''',
+      [
+        firstOfMonth(inMonth).millisecondsSinceEpoch,
+        lastSecondOfMonth(inMonth).millisecondsSinceEpoch,
+      ],
+    );
+
+    timelineTask
+      ..finish()
+      ..start('mapping');
+
+    List<SingleTransaction> transactions = [];
+    for (int i = 0; i < mapSingle.length; i++) {
+      transactions
+          .add(await _mapToSingleTransaction(mapSingle[i], fullAccountList));
+    }
+    timelineTask
+      ..finish()
+      ..start('sorting');
+    transactions.sort((a, b) {
+      final aDay = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDay = DateTime(b.date.year, b.date.month, b.date.day);
+      final dayOrder = bDay.compareTo(aDay);
+      return dayOrder == 0 ? b.date.compareTo(a.date) : dayOrder;
     });
     timelineTask
       ..finish()

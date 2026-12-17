@@ -3,7 +3,7 @@ import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/services/profiler.dart';
 import 'package:budgetiser/shared/services/recently_used.dart';
 import 'package:budgetiser/shared/utils/data_types_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 class AccountModel extends ChangeNotifier {
@@ -19,7 +19,6 @@ class AccountModel extends ChangeNotifier {
     List<Account> accounts = List.generate(maps.length, (i) {
       return Account.fromDBmap(maps[i]);
     });
-    debugPrint('Fetched ${accounts.length} accounts');
     return accounts;
   }
 
@@ -90,6 +89,7 @@ class AccountModel extends ChangeNotifier {
       where: 'id = ?',
       whereArgs: [accountID],
     );
+    notifyListeners();
   }
 
   Future<Account> getOneAccount(int id) async {

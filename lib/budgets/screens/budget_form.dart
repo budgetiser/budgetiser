@@ -8,7 +8,7 @@ import 'package:budgetiser/shared/widgets/actionButtons/cancel_action_button.dar
 import 'package:budgetiser/shared/widgets/divider_with_text.dart';
 import 'package:budgetiser/shared/widgets/forms/screen_forms.dart';
 import 'package:budgetiser/shared/widgets/picker/icon_color/icon_color_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class BudgetForm extends StatefulWidget {
@@ -138,7 +138,7 @@ class _BudgetFormState extends State<BudgetForm> {
                     },
                   ),
                   const SizedBox(
-                    width: 16,
+                    width: 18,
                   ),
                   Flexible(
                     child: TextFormField(
@@ -159,13 +159,13 @@ class _BudgetFormState extends State<BudgetForm> {
                 ],
               ),
               const SizedBox(
-                height: 16,
+                height: 18,
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(
+                  Expanded(
                     child: TextFormField(
                       controller: limitController,
                       validator: (data) {
@@ -194,10 +194,11 @@ class _BudgetFormState extends State<BudgetForm> {
                     ),
                   ),
                   const SizedBox(
-                    width: 8,
+                    width: 18,
                   ),
-                  Flexible(
+                  Expanded(
                     child: DropdownMenu<IntervalUnit>(
+                      expandedInsets: EdgeInsets.zero,
                       initialSelection: selectedInterval,
                       label: const Text('Interval'),
                       leadingIcon: const Icon(Icons.event_repeat),
@@ -221,7 +222,7 @@ class _BudgetFormState extends State<BudgetForm> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               TextFormField(
                 controller: descriptionController,
                 keyboardType: TextInputType.multiline,
@@ -288,25 +289,31 @@ class CategoriesOverview extends StatelessWidget {
               style: TextStyle(color: category.color),
             ),
             deleteIcon: const Icon(Icons.close),
+            deleteButtonTooltipMessage: 'Remove',
             onDeleted: () => onCategoryRemoved?.call(category),
           ),
-        InkWell(
-          child: const Chip(
-            avatar: Icon(Icons.difference),
-            label: Text('Change categories'),
+        Semantics(
+          label: 'Change categories',
+          hint: 'Opens category selection',
+          button: true,
+          child: InkWell(
+            child: const Chip(
+              avatar: Icon(Icons.difference),
+              label: Text('Change categories'),
+            ),
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (BuildContext context) {
+                  return CategoryPicker.multi(
+                    onCategoryPickedCallbackMulti: (selection) =>
+                        onCategoriesChanged?.call(selection),
+                    initialValues: selectedCategories,
+                  );
+                },
+              );
+            },
           ),
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (BuildContext context) {
-                return CategoryPicker.multi(
-                  onCategoryPickedCallbackMulti: (selection) =>
-                      onCategoriesChanged?.call(selection),
-                  initialValues: selectedCategories,
-                );
-              },
-            );
-          },
         ),
       ],
     );

@@ -2,7 +2,7 @@ import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/picker/month_picker.dart';
 import 'package:budgetiser/statistics/screens/line_chart_stat/line_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LineChartStatScreen extends StatefulWidget {
   const LineChartStatScreen({super.key});

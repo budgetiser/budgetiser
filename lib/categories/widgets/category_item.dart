@@ -1,5 +1,5 @@
 import 'package:budgetiser/core/database/models/category.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CategoryItem extends StatelessWidget {
   const CategoryItem({
@@ -7,18 +7,50 @@ class CategoryItem extends StatelessWidget {
     super.key,
     this.onTap,
     this.showDescription = false,
+    this.selectionState,
+    this.onSelectionChanged,
   });
   final TransactionCategory categoryData;
   final ValueChanged<TransactionCategory>? onTap;
   final bool showDescription;
+  final bool? selectionState;
+  final ValueChanged<bool>? onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
+    final isSelectable = onSelectionChanged != null;
+
     return Semantics(
-      label: 'category named: ${categoryData.name}',
+      label: isSelectable
+          ? 'Select ${categoryData.name} category'
+          : 'category named: ${categoryData.name}',
+      checked: isSelectable ? selectionState == true : null,
+      mixed: isSelectable ? selectionState == null : null,
+      button: isSelectable,
+      excludeSemantics: true,
+      onTap: isSelectable
+          ? () => onSelectionChanged!(selectionState != true)
+          : () => onTap?.call(categoryData),
       child: ListTile(
-        leading: Icon(categoryData.icon),
-        title: Text(categoryData.name),
+        leading: onSelectionChanged == null
+            ? Icon(categoryData.icon)
+            : ExcludeSemantics(
+                child: Checkbox(
+                  tristate: true,
+                  value: selectionState,
+                  onChanged: (selected) =>
+                      onSelectionChanged!(selected ?? false),
+                ),
+              ),
+        title: onSelectionChanged == null
+            ? Text(categoryData.name)
+            : Row(
+                children: [
+                  Icon(categoryData.icon),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(categoryData.name)),
+                ],
+              ),
         iconColor: categoryData.color,
         textColor: categoryData.color,
         subtitle: (showDescription &&
@@ -29,9 +61,11 @@ class CategoryItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               )
             : null,
-        enabled: categoryData.archived == false,
+        enabled: onSelectionChanged != null || categoryData.archived == false,
         contentPadding: const EdgeInsets.fromLTRB(8, 0, -8, 0),
-        onTap: () => onTap?.call(categoryData),
+        onTap: onSelectionChanged == null
+            ? () => onTap?.call(categoryData)
+            : () => onSelectionChanged!(selectionState != true),
       ),
     );
   }

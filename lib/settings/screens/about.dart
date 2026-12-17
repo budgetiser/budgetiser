@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,7 +17,7 @@ class AboutScreen extends StatelessWidget {
         child: ListView(
           children: <Widget>[
             ListTile(
-              title: const Text('GitHub'),
+              title: const Text('Source Code'),
               subtitle: const Text(
                 'github.com/budgetiser/budgetiser',
               ),

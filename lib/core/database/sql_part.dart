@@ -18,6 +18,12 @@ extension DatabaseExtensionSQL on DatabaseHelper {
     if (newVersion >= 4 && oldVersion < 4) {
       await upgradeToV4(db);
     }
+    if (newVersion >= 5 && oldVersion < 5) {
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_singleTransaction_date_id
+        ON singleTransaction(date, id);
+      ''');
+    }
   }
 
   dynamic _onCreate(Database db, int version) async {
@@ -65,6 +71,10 @@ extension DatabaseExtensionSQL on DatabaseHelper {
         FOREIGN KEY(account1_id) REFERENCES account ON DELETE CASCADE,
         FOREIGN KEY(account2_id) REFERENCES account ON DELETE CASCADE
       );
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_singleTransaction_date_id
+      ON singleTransaction(date, id);
     ''');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS budget(

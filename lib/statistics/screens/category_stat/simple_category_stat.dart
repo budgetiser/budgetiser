@@ -2,7 +2,7 @@
 
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/transaction_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SimpleCategoryStatTables extends StatelessWidget {
   const SimpleCategoryStatTables({
@@ -53,6 +53,7 @@ class SimpleCategoryStatTables extends StatelessWidget {
                     children: [
                       Icon(
                         IconData(
+                          // ignore: non_const_argument_for_const_parameter
                           data[index]['icon'],
                           fontFamily: 'MaterialIcons',
                         ),

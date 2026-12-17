@@ -1,7 +1,7 @@
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/core/database/provider/account_provider.dart';
 import 'package:budgetiser/shared/widgets/picker/selectable/single_picker_nullable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AccountSinglePickerNullable extends StatefulWidget {
@@ -10,11 +10,13 @@ class AccountSinglePickerNullable extends StatefulWidget {
     required this.onAccountPickedCallback,
     this.blacklistedValues,
     this.ignoreArchived = false,
+    this.additionalAccount,
   });
 
   final Function(Account? selected) onAccountPickedCallback;
   final List<Account>? blacklistedValues;
   final bool ignoreArchived;
+  final Account? additionalAccount;
 
   @override
   State<AccountSinglePickerNullable> createState() =>
@@ -39,9 +41,14 @@ class _AccountSinglePickerNullableState
           return const Text('Oops!');
         }
 
+        final accounts = [...snapshot.data!];
+        if (widget.additionalAccount != null) {
+          accounts.add(widget.additionalAccount!);
+        }
+
         return GeneralSinglePickerNullable<Account>(
           onPickedCallback: widget.onAccountPickedCallback,
-          possibleValues: snapshot.data!,
+          possibleValues: accounts,
           blacklistedValues: widget.blacklistedValues,
         );
       },

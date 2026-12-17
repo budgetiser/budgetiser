@@ -1,0 +1,9 @@
+Budgetiser is an offline personal finance tracker that keeps your financial records on your device.
+
+- Manage accounts, categories, and budgets.
+- Record transactions, transfers, and notes.
+- Review account and category statistics.
+- Customize colors and icons.
+- Import and export data as JSON or database files.
+
+No online account is required.

@@ -3,7 +3,7 @@ import 'package:budgetiser/core/database/models/budget.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/models/transaction.dart';
 import 'package:budgetiser/core/database/temporary_data/dataset.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BeautifulDataset extends DemoDataset {
   static final BeautifulDataset _instance = BeautifulDataset._internal();
@@ -238,7 +238,7 @@ class BeautifulDataset extends DemoDataset {
     int currentId = 1;
 
     /// duration subtracted from now, the transactions will generate to
-    Duration generationTime = Duration(days: 365);
+    Duration generationTime = Duration(days: 1065);
 
     void addTransaction({
       required String title,

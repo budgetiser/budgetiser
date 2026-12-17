@@ -1,7 +1,7 @@
 // Import the test package and Counter class
 import 'package:budgetiser/shared/utils/date_utils.dart';
 import 'package:budgetiser/shared/utils/sql_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:test/test.dart';
 
 void main() {

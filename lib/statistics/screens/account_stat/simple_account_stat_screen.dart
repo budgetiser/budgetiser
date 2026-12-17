@@ -3,7 +3,7 @@ import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/picker/segmented_duration_picker.dart';
 import 'package:budgetiser/statistics/screens/account_stat/simple_account_stat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SimpleAccountStatScreen extends StatefulWidget {
   const SimpleAccountStatScreen({super.key});

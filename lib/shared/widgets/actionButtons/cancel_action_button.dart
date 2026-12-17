@@ -1,5 +1,5 @@
 import 'package:budgetiser/shared/widgets/dialogs/confirmation_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CancelActionButton extends StatelessWidget {
   /// FloatingActionButton for canceling form or optional deleting the current form -> [isDeletion] required
