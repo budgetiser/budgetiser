@@ -114,14 +114,14 @@ class _CategoryPickerState extends State<CategoryPicker> {
   /// Button showed in dialog when no category is available
   TextButton createCategoryButton(BuildContext context) {
     return TextButton(
-      onPressed: () {
-        Navigator.of(context)
-            .pop(); // pop dialog, so that after creation the not reloaded dialog is not visible (todo: reload dialog directly)
-        Navigator.of(context).push(
+      onPressed: () async {
+        final wasCreated = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
             builder: (context) => const CategoryForm(),
           ),
         );
+        if (!mounted || wasCreated != true) return;
+        setState(() {});
       },
       child: const Text(
         'Create a Category',
