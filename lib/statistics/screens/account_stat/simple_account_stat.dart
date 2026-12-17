@@ -84,93 +84,96 @@ class SimpleAccountStatTables extends StatelessWidget {
               ),
               SizedBox(
                 width: double.infinity,
-                child: DataTable(
-                  columnSpacing: 32,
-                  dividerThickness: double.minPositive,
-                  showCheckboxColumn: false,
-                  horizontalMargin: 16.0,
-                  dataRowMaxHeight: 40,
-                  dataRowMinHeight: 40,
-                  headingRowHeight: 20,
-                  clipBehavior: Clip.antiAlias,
-                  columns: <DataColumn>[
-                    DataColumn(
-                      headingRowAlignment: MainAxisAlignment.start,
-                      label: Text(
-                        'Sum',
-                        style: TextStyle(color: Color(data[index]['color'])),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    columnSpacing: 32,
+                    dividerThickness: double.minPositive,
+                    showCheckboxColumn: false,
+                    horizontalMargin: 16.0,
+                    dataRowMaxHeight: 40,
+                    dataRowMinHeight: 40,
+                    headingRowHeight: 20,
+                    clipBehavior: Clip.antiAlias,
+                    columns: <DataColumn>[
+                      DataColumn(
+                        headingRowAlignment: MainAxisAlignment.start,
+                        label: Text(
+                          'Sum',
+                          style: TextStyle(color: Color(data[index]['color'])),
+                        ),
+                        numeric: true,
                       ),
-                      numeric: true,
-                    ),
-                    DataColumn(
-                      headingRowAlignment: MainAxisAlignment.start,
-                      label: Text(
-                        'Mean',
-                        style: TextStyle(color: Color(data[index]['color'])),
+                      DataColumn(
+                        headingRowAlignment: MainAxisAlignment.start,
+                        label: Text(
+                          'Mean',
+                          style: TextStyle(color: Color(data[index]['color'])),
+                        ),
+                        numeric: true,
                       ),
-                      numeric: true,
-                    ),
-                    DataColumn(
-                      label: Text(
-                        '+ Sum',
-                        style: TextStyle(color: Color(data[index]['color'])),
+                      DataColumn(
+                        label: Text(
+                          '+ Sum',
+                          style: TextStyle(color: Color(data[index]['color'])),
+                        ),
+                        numeric: true,
                       ),
-                      numeric: true,
-                    ),
-                    DataColumn(
-                      label: Text(
-                        '- Sum',
-                        style: TextStyle(color: Color(data[index]['color'])),
+                      DataColumn(
+                        label: Text(
+                          '- Sum',
+                          style: TextStyle(color: Color(data[index]['color'])),
+                        ),
+                        numeric: true,
                       ),
-                      numeric: true,
-                    ),
-                  ],
-                  rows: <DataRow>[
-                    DataRow(
-                      cells: <DataCell>[
-                        DataCell(
-                          Text(
-                            data[index]['sum'].toStringAsFixed(2),
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
+                    ],
+                    rows: <DataRow>[
+                      DataRow(
+                        cells: <DataCell>[
+                          DataCell(
+                            Text(
+                              data[index]['sum'].toStringAsFixed(2),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                        DataCell(
-                          Text(
-                            data[index]['mean'].toStringAsFixed(2),
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
+                          DataCell(
+                            Text(
+                              data[index]['mean'].toStringAsFixed(2),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                        DataCell(
-                          Text(
-                            data[index]['psum'].toStringAsFixed(2),
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
+                          DataCell(
+                            Text(
+                              data[index]['psum'].toStringAsFixed(2),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                        DataCell(
-                          Text(
-                            data[index]['nsum'].toStringAsFixed(2),
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
+                          DataCell(
+                            Text(
+                              data[index]['nsum'].toStringAsFixed(2),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
