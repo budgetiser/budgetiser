@@ -25,12 +25,16 @@ class TransactionsScreen extends StatefulWidget {
     this.initialAccountsFilter,
     this.initialCategoriesFilter,
     this.embedded = false,
+    this.searchQuery,
+    this.onSearchQueryChanged,
   });
   static String routeID = 'transactions';
 
   final List<Account>? initialAccountsFilter;
   final List<TransactionCategory>? initialCategoriesFilter;
   final bool embedded;
+  final String? searchQuery;
+  final ValueChanged<String>? onSearchQueryChanged;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -38,9 +42,12 @@ class TransactionsScreen extends StatefulWidget {
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
   final ScrollController _transactionScrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
   final _transactionPageCache = _TransactionPageCache();
   List<Account> _currentFilterAccounts = [];
   List<TransactionCategory> _currentFilterCategories = [];
+  String _searchString = '';
+  bool _isSearchOpen = false;
   TransactionModel? _observedTransactionModel;
   AccountModel? _observedAccountModel;
 
@@ -69,8 +76,40 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     _observedTransactionModel?.removeListener(_onModelsChanged);
     _observedAccountModel?.removeListener(_onModelsChanged);
     _transactionScrollController.dispose();
+    _searchController.dispose();
     _transactionPageCache.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    final searchString = value.trim();
+    final currentSearchString = widget.searchQuery ?? _searchString;
+    if (searchString == currentSearchString) {
+      return;
+    }
+    _transactionPageCache.clear();
+    if (_transactionScrollController.hasClients) {
+      _transactionScrollController.jumpTo(0);
+    }
+    if (widget.onSearchQueryChanged != null) {
+      widget.onSearchQueryChanged!(searchString);
+      return;
+    }
+    setState(() {
+      _searchString = searchString;
+    });
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _transactionPageCache.clear();
+    if (_transactionScrollController.hasClients) {
+      _transactionScrollController.jumpTo(0);
+    }
+    setState(() {
+      _searchString = '';
+      _isSearchOpen = false;
+    });
   }
 
   void _showAccountFilter() {
@@ -105,6 +144,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   List<Widget> _buildStandaloneAppBarActions() {
     return [
+      if (_isSearchOpen)
+        IconButton(
+          tooltip: 'Close search',
+          icon: const Icon(Icons.close),
+          onPressed: _closeSearch,
+        )
+      else
+        IconButton(
+          tooltip: 'Search transactions',
+          icon: const Icon(Icons.search),
+          onPressed: () => setState(() => _isSearchOpen = true),
+        ),
       Semantics(
         label: 'filter by category',
         child: IconButton(
@@ -172,13 +223,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (categoriesChanged) {
       _currentFilterCategories = widget.initialCategoriesFilter ?? [];
     }
+    final searchChanged = oldWidget.searchQuery != widget.searchQuery;
     if (accountsChanged || categoriesChanged) {
       _transactionPageCache.clear();
+    }
+    if (searchChanged) {
+      _transactionPageCache.clear();
+      if (_transactionScrollController.hasClients) {
+        _transactionScrollController.jumpTo(0);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final searchString = widget.searchQuery ?? _searchString;
     final body = Consumer2<TransactionModel, AccountModel>(
       builder: (context, transactionModel, accountModel, child) {
         return FutureBuilder<List<Account>>(
@@ -195,6 +254,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               future: transactionModel.getMonthlyDayCounts(
                 accounts: _currentFilterAccounts,
                 categories: _currentFilterCategories,
+                searchQuery: searchString,
               ),
               builder: (context, transactionSnapshot) {
                 if (transactionSnapshot.connectionState !=
@@ -207,6 +267,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   return Text('Error: ${transactionSnapshot.error}');
                 }
                 if (transactionSnapshot.data!.isEmpty) {
+                  if (searchString.isNotEmpty) {
+                    return const Center(
+                      child: Text('No matching transactions'),
+                    );
+                  }
                   return EmptyScreen(
                     onPressed: const TransactionForm(),
                     type: 'transaction',
@@ -216,6 +281,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   transactionSnapshot.data!,
                   accountSnapshot.data!,
                   transactionModel,
+                  searchString,
                 );
               },
             );
@@ -230,7 +296,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return SafeScaffold(
       appBar: AppBar(
-        title: const Text('Transactions'),
+        title: _isSearchOpen
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                textAlignVertical: TextAlignVertical.center,
+                decoration: const InputDecoration(
+                  hintText: 'Search transactions',
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onChanged: _onSearchChanged,
+              )
+            : const Text('Transactions'),
         actions: _buildStandaloneAppBarActions(),
       ),
       body: body,
@@ -255,6 +334,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     Map<String, Map<String, int>> monthDayCounts,
     List<Account> fullAccountList,
     TransactionModel transactionModel,
+    String searchQuery,
   ) {
     final slivers = <Widget>[];
     final months = monthDayCounts.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -314,6 +394,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 fullAccountList: fullAccountList,
                 accountsFilter: _currentFilterAccounts,
                 categoriesFilter: _currentFilterCategories,
+                searchQuery: searchQuery,
                 pageCache: _transactionPageCache,
               );
             },
@@ -876,12 +957,13 @@ class _TransactionPageCache extends ChangeNotifier {
     required List<Account> fullAccountList,
     required List<Account> accountsFilter,
     required List<TransactionCategory> categoriesFilter,
+    required String searchQuery,
   }) {
     final dayKey = DateFormat('yyyy-MM-dd').format(date);
     final accountsKey = accountsFilter.map((account) => account.id).join(',');
     final categoriesKey =
         categoriesFilter.map((category) => category.id).join(',');
-    final key = '$dayKey:$pageIndex:$accountsKey:$categoriesKey';
+    final key = '$dayKey:$pageIndex:$accountsKey:$categoriesKey:$searchQuery';
     final cached = _pages.remove(key);
     if (cached != null) {
       _pages[key] = cached;
@@ -895,6 +977,7 @@ class _TransactionPageCache extends ChangeNotifier {
       fullAccountList: fullAccountList,
       accounts: accountsFilter,
       categories: categoriesFilter,
+      searchQuery: searchQuery,
     );
     _pages[key] = future;
     while (_pages.length > _maxCachedPages) {
@@ -913,12 +996,15 @@ class _TransactionPageCache extends ChangeNotifier {
     required int pageIndex,
     required List<Account> accountsFilter,
     required List<TransactionCategory> categoriesFilter,
+    required String searchQuery,
   }) {
     final dayKey = DateFormat('yyyy-MM-dd').format(date);
     final accountsKey = accountsFilter.map((account) => account.id).join(',');
     final categoriesKey =
         categoriesFilter.map((category) => category.id).join(',');
-    _pages.remove('$dayKey:$pageIndex:$accountsKey:$categoriesKey');
+    _pages.remove(
+      '$dayKey:$pageIndex:$accountsKey:$categoriesKey:$searchQuery',
+    );
     notifyListeners();
   }
 }
@@ -934,6 +1020,7 @@ class _PagedTransactionCell extends StatelessWidget {
     required this.fullAccountList,
     required this.accountsFilter,
     required this.categoriesFilter,
+    required this.searchQuery,
     required this.pageCache,
   });
 
@@ -945,6 +1032,7 @@ class _PagedTransactionCell extends StatelessWidget {
   final List<Account> fullAccountList;
   final List<Account> accountsFilter;
   final List<TransactionCategory> categoriesFilter;
+  final String searchQuery;
   final _TransactionPageCache pageCache;
 
   @override
@@ -975,6 +1063,7 @@ class _PagedTransactionCell extends StatelessWidget {
             fullAccountList: fullAccountList,
             accountsFilter: accountsFilter,
             categoriesFilter: categoriesFilter,
+            searchQuery: searchQuery,
           ),
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
@@ -998,6 +1087,7 @@ class _PagedTransactionCell extends StatelessWidget {
                             pageIndex: pageIndex,
                             accountsFilter: accountsFilter,
                             categoriesFilter: categoriesFilter,
+                            searchQuery: searchQuery,
                           ),
                           icon: const Icon(Icons.refresh),
                           label: const Text('Retry'),
@@ -1027,6 +1117,7 @@ class _PagedTransactionCell extends StatelessWidget {
       fullAccountList: fullAccountList,
       accountsFilter: accountsFilter,
       categoriesFilter: categoriesFilter,
+      searchQuery: searchQuery,
     );
   }
 

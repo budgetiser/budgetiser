@@ -320,9 +320,57 @@ class TransactionModel extends ChangeNotifier {
     return months;
   }
 
+  void _addSearchFilter({
+    required List<String> whereClauses,
+    required List<Object> whereArguments,
+    required String? searchQuery,
+  }) {
+    final query = searchQuery?.trim();
+    if (query == null || query.isEmpty) {
+      return;
+    }
+
+    final escapedQuery =
+        query.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_');
+    final pattern = '%$escapedQuery%';
+    final numericQuery = double.tryParse(query.replaceAll(',', '.'));
+    final valueClause = numericQuery == null
+        ? "CAST(singleTransaction.value AS TEXT) LIKE ? ESCAPE '!'"
+        : "(CAST(singleTransaction.value AS TEXT) LIKE ? ESCAPE '!' "
+            'OR ABS(singleTransaction.value) = ?)';
+
+    whereClauses.add('''
+      (
+        singleTransaction.title LIKE ? ESCAPE '!'
+        OR COALESCE(singleTransaction.description, '') LIKE ? ESCAPE '!'
+        OR $valueClause
+        OR EXISTS (
+          SELECT 1 FROM category
+          WHERE category.id = singleTransaction.category_id
+            AND category.name LIKE ? ESCAPE '!'
+        )
+        OR EXISTS (
+          SELECT 1 FROM account
+          WHERE account.id = singleTransaction.account1_id
+            AND account.name LIKE ? ESCAPE '!'
+        )
+        OR EXISTS (
+          SELECT 1 FROM account
+          WHERE account.id = singleTransaction.account2_id
+            AND account.name LIKE ? ESCAPE '!'
+        )
+      )
+    ''');
+    whereArguments
+      ..addAll([pattern, pattern, pattern])
+      ..addAll(numericQuery == null ? [] : [numericQuery.abs()])
+      ..addAll([pattern, pattern, pattern]);
+  }
+
   Future<Map<String, Map<String, int>>> getMonthlyDayCounts({
     List<Account>? accounts,
     List<TransactionCategory>? categories,
+    String? searchQuery,
   }) async {
     final db = await DatabaseHelper.instance.database;
     final whereClauses = <String>[];
@@ -343,6 +391,11 @@ class TransactionModel extends ChangeNotifier {
       whereClauses.add('category_id IN ($placeholders)');
       whereArguments.addAll(categoryIds);
     }
+    _addSearchFilter(
+      whereClauses: whereClauses,
+      whereArguments: whereArguments,
+      searchQuery: searchQuery,
+    );
 
     final rows = await db.rawQuery(
       '''
@@ -374,6 +427,7 @@ class TransactionModel extends ChangeNotifier {
     required List<Account> fullAccountList,
     List<Account>? accounts,
     List<TransactionCategory>? categories,
+    String? searchQuery,
   }) async {
     final db = await DatabaseHelper.instance.database;
     final whereClauses = <String>[
@@ -403,6 +457,11 @@ class TransactionModel extends ChangeNotifier {
       whereClauses.add('singleTransaction.category_id IN ($placeholders)');
       whereArguments.addAll(categoryIds);
     }
+    _addSearchFilter(
+      whereClauses: whereClauses,
+      whereArguments: whereArguments,
+      searchQuery: searchQuery,
+    );
     whereArguments
       ..add(pageSize)
       ..add(offset);

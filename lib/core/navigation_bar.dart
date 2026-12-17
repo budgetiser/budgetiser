@@ -41,6 +41,10 @@ class _NavBarState extends State<NavBar> {
   SortedByEnum _accountSort = SortedByEnum.numberDescending;
   List<Account> _transactionAccountsFilter = [];
   List<TransactionCategory> _transactionCategoriesFilter = [];
+  final TextEditingController _transactionSearchController =
+      TextEditingController();
+  String _transactionSearchQuery = '';
+  bool _isTransactionSearchOpen = false;
 
   @override
   void initState() {
@@ -52,6 +56,30 @@ class _NavBarState extends State<NavBar> {
   void _selectMainIndex(int index) {
     setState(() {
       _selectedIndex = index;
+    });
+  }
+
+  @override
+  void dispose() {
+    _transactionSearchController.dispose();
+    super.dispose();
+  }
+
+  void _onTransactionSearchChanged(String value) {
+    final searchQuery = value.trim();
+    if (searchQuery == _transactionSearchQuery) {
+      return;
+    }
+    setState(() {
+      _transactionSearchQuery = searchQuery;
+    });
+  }
+
+  void _closeTransactionSearch() {
+    _transactionSearchController.clear();
+    setState(() {
+      _transactionSearchQuery = '';
+      _isTransactionSearchOpen = false;
     });
   }
 
@@ -155,6 +183,20 @@ class _NavBarState extends State<NavBar> {
 
     if (_selectedIndex == 2) {
       return [
+        if (_isTransactionSearchOpen)
+          IconButton(
+            tooltip: 'Close search',
+            icon: const Icon(Icons.close),
+            onPressed: _closeTransactionSearch,
+          )
+        else
+          IconButton(
+            tooltip: 'Search transactions',
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              setState(() => _isTransactionSearchOpen = true);
+            },
+          ),
         Semantics(
           label: 'filter by category',
           child: IconButton(
@@ -280,16 +322,29 @@ class _NavBarState extends State<NavBar> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: _selectedIndex == 1
-            ? const Text('Manage')
-            : Text(
-                [
-                  'Home',
-                  'Manage',
-                  'Transactions',
-                  'Analyze',
-                ][_selectedIndex],
-              ),
+        title: _selectedIndex == 2 && _isTransactionSearchOpen
+            ? TextField(
+                controller: _transactionSearchController,
+                autofocus: true,
+                textAlignVertical: TextAlignVertical.center,
+                decoration: const InputDecoration(
+                  hintText: 'Search transactions',
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onChanged: _onTransactionSearchChanged,
+              )
+            : _selectedIndex == 1
+                ? const Text('Manage')
+                : Text(
+                    [
+                      'Home',
+                      'Manage',
+                      'Transactions',
+                      'Analyze',
+                    ][_selectedIndex],
+                  ),
         actions: _buildAppBarActions(),
       ),
       bottomNavigationBar: BottomNavigationBar(
@@ -380,6 +435,8 @@ class _NavBarState extends State<NavBar> {
             TransactionsScreen(
               initialAccountsFilter: _transactionAccountsFilter,
               initialCategoriesFilter: _transactionCategoriesFilter,
+              searchQuery: _transactionSearchQuery,
+              onSearchQueryChanged: _onTransactionSearchChanged,
               embedded: true,
             ),
             Column(
