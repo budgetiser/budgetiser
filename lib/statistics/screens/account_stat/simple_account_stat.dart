@@ -60,19 +60,26 @@ class SimpleAccountStatTables extends StatelessWidget {
                         color: Color(data[index]['color']),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        data[index]['name'],
-                        style: TextStyle(color: Color(data[index]['color'])),
-                      ),
                       Expanded(
-                        child: Container(),
+                        flex: 2,
+                        child: Text(
+                          data[index]['name'],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Color(data[index]['color'])),
+                        ),
                       ),
-                      Text(
-                        '${data[index]['count']} Transactions / ${data[index]['transfers']} Transfers',
-                        style: TextStyle(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSecondaryContainer,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          '${data[index]['count']} Transactions / ${data[index]['transfers']} Transfers',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ],
