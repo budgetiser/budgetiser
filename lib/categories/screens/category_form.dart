@@ -7,6 +7,7 @@ import 'package:budgetiser/shared/widgets/actionButtons/cancel_action_button.dar
 import 'package:budgetiser/shared/widgets/forms/custom_input_field.dart';
 import 'package:budgetiser/shared/widgets/forms/screen_forms.dart';
 import 'package:budgetiser/shared/widgets/picker/icon_color/icon_color_picker.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/shared/widgets/selectable/selectable_icon_with_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -119,7 +120,7 @@ class _CategoryFormState extends State<CategoryForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: Text(
           widget.categoryData == null ? 'Create a Category' : 'Edit Category',

@@ -3,6 +3,7 @@ import 'package:budgetiser/categories/widgets/category_tree.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/shared/widgets/empty_screen.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:fuzzywuzzy/fuzzywuzzy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -31,7 +32,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       return body;
     }
 
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Categories'),
       ),

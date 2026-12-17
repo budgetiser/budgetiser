@@ -2,6 +2,7 @@ import 'package:badges/badges.dart' as badges;
 import 'package:budgetiser/accounts/widgets/account_multi_picker.dart';
 import 'package:budgetiser/core/database/models/account.dart';
 import 'package:budgetiser/shared/widgets/picker/segmented_duration_picker.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/statistics/screens/account_stat/simple_account_stat.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +28,7 @@ class _SimpleAccountStatScreenState extends State<SimpleAccountStatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Account stats'),
         actions: [

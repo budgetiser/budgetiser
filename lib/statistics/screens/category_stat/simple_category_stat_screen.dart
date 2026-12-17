@@ -2,6 +2,7 @@ import 'package:badges/badges.dart' as badges;
 import 'package:budgetiser/categories/picker/category_picker.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/shared/widgets/picker/segmented_duration_picker.dart';
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:budgetiser/statistics/screens/category_stat/simple_category_stat.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +26,7 @@ class _SimpleCategoryStatScreenState extends State<SimpleCategoryStatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text('Category stats'),
         actions: [

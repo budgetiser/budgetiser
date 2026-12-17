@@ -1,3 +1,4 @@
+import 'package:budgetiser/shared/widgets/safe_scaffold.dart';
 import 'package:flutter/services.dart';
 import 'package:markdown_widget/widget/markdown.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +30,7 @@ class _HelpScreenState extends State<HelpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SafeScaffold(
       appBar: AppBar(
         title: const Text(
           'Help',
