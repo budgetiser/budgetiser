@@ -57,11 +57,13 @@ class _NavBarState extends State<NavBar> with TickerProviderStateMixin {
       vsync: this,
     );
     _manageTabController.addListener(_syncManageScreenSelection);
+    _manageTabController.animation!.addListener(_syncManageScreenSelection);
     _analyzeTabController = TabController(
       length: _AnalyzeScreen.values.length,
       vsync: this,
     );
     _analyzeTabController.addListener(_syncAnalyzeScreenSelection);
+    _analyzeTabController.animation!.addListener(_syncAnalyzeScreenSelection);
     _loadAccountSort();
   }
 
@@ -74,15 +76,22 @@ class _NavBarState extends State<NavBar> with TickerProviderStateMixin {
   @override
   void dispose() {
     _manageTabController.removeListener(_syncManageScreenSelection);
+    _manageTabController.animation!.removeListener(_syncManageScreenSelection);
     _manageTabController.dispose();
     _analyzeTabController.removeListener(_syncAnalyzeScreenSelection);
+    _analyzeTabController.animation!
+        .removeListener(_syncAnalyzeScreenSelection);
     _analyzeTabController.dispose();
     _transactionSearchController.dispose();
     super.dispose();
   }
 
   void _syncManageScreenSelection() {
-    final selectedScreen = _ManageScreen.values[_manageTabController.index];
+    final selectedIndex = _manageTabController.indexIsChanging
+        ? _manageTabController.index
+        : _manageTabController.animation?.value.round() ??
+            _manageTabController.index;
+    final selectedScreen = _ManageScreen.values[selectedIndex];
     if (_selectedManageScreen == selectedScreen) {
       return;
     }
@@ -92,7 +101,11 @@ class _NavBarState extends State<NavBar> with TickerProviderStateMixin {
   }
 
   void _syncAnalyzeScreenSelection() {
-    final selectedScreen = _AnalyzeScreen.values[_analyzeTabController.index];
+    final selectedIndex = _analyzeTabController.indexIsChanging
+        ? _analyzeTabController.index
+        : _analyzeTabController.animation?.value.round() ??
+            _analyzeTabController.index;
+    final selectedScreen = _AnalyzeScreen.values[selectedIndex];
     if (_selectedAnalyzeScreen == selectedScreen) {
       return;
     }

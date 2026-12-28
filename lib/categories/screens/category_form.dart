@@ -44,6 +44,7 @@ class _CategoryFormState extends State<CategoryForm> {
   Future<List<TransactionCategory>>? _childrenFuture;
   bool? _hasChildren;
   bool _isReparenting = false;
+  bool _allowPop = false;
   List<TransactionCategory>? _allCategories;
 
   double maxHeaderHeight = 200;
@@ -169,8 +170,16 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   Future<void> _cancelForm() async {
-    if (_hasUnsavedChanges() && await _confirmDiscard() != true) return;
+    final hasUnsavedChanges = _hasUnsavedChanges();
+    if (hasUnsavedChanges && await _confirmDiscard() != true) return;
     if (!mounted) return;
+    if (hasUnsavedChanges) {
+      setState(() {
+        _allowPop = true;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     Navigator.of(context).pop();
   }
 
@@ -205,66 +214,72 @@ class _CategoryFormState extends State<CategoryForm> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeScaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.categoryData == null ? 'Create a Category' : 'Edit Category',
+    return PopScope<Object?>(
+      canPop: _allowPop || !_hasUnsavedChanges(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancelForm();
+      },
+      child: SafeScaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.categoryData == null ? 'Create a Category' : 'Edit Category',
+          ),
+          actions: [
+            if (_hasUnsavedChanges())
+              IconButton(
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Discard changes',
+                onPressed: _discardChanges,
+              ),
+          ],
         ),
-        actions: [
-          if (_hasUnsavedChanges())
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Discard changes',
-              onPressed: _discardChanges,
+        body: _screenContent(context),
+        floatingActionButton: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CancelActionButton(
+              isDeletion: widget.categoryData != null && _hasChildren == false,
+              onSubmitCallback: () {
+                Provider.of<CategoryModel>(context, listen: false)
+                    .deleteCategory(widget.categoryData!.id);
+              },
+              onCancelCallback: _cancelForm,
             ),
-        ],
-      ),
-      body: _screenContent(context),
-      floatingActionButton: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          CancelActionButton(
-            isDeletion: widget.categoryData != null && _hasChildren == false,
-            onSubmitCallback: () {
-              Provider.of<CategoryModel>(context, listen: false)
-                  .deleteCategory(widget.categoryData!.id);
-            },
-            onCancelCallback: _cancelForm,
-          ),
-          const SizedBox(
-            width: 5,
-          ),
-          FloatingActionButton.extended(
-            onPressed: () async {
-              if (!_formKey.currentState!.validate()) return;
+            const SizedBox(
+              width: 5,
+            ),
+            FloatingActionButton.extended(
+              onPressed: () async {
+                if (!_formKey.currentState!.validate()) return;
 
-              final navigator = Navigator.of(context);
-              TransactionCategory a = TransactionCategory(
-                name: nameController.text.trim(),
-                icon: _icon,
-                color: _color,
-                description: parseNullableString(
-                  descriptionController.text,
-                ),
-                archived: false,
-                parentID: _parentId,
-                id: 0,
-              );
-              final categoryModel =
-                  Provider.of<CategoryModel>(context, listen: false);
-              if (widget.categoryData != null) {
-                a.id = widget.categoryData!.id;
-                await categoryModel.updateCategory(a);
-              } else {
-                await categoryModel.createCategory(a);
-              }
-              if (!mounted) return;
-              navigator.pop(true);
-            },
-            label: const Text('Save'),
-            icon: const Icon(Icons.check),
-          ),
-        ],
+                final navigator = Navigator.of(context);
+                TransactionCategory a = TransactionCategory(
+                  name: nameController.text.trim(),
+                  icon: _icon,
+                  color: _color,
+                  description: parseNullableString(
+                    descriptionController.text,
+                  ),
+                  archived: false,
+                  parentID: _parentId,
+                  id: 0,
+                );
+                final categoryModel =
+                    Provider.of<CategoryModel>(context, listen: false);
+                if (widget.categoryData != null) {
+                  a.id = widget.categoryData!.id;
+                  await categoryModel.updateCategory(a);
+                } else {
+                  await categoryModel.createCategory(a);
+                }
+                if (!mounted) return;
+                navigator.pop(true);
+              },
+              label: const Text('Save'),
+              icon: const Icon(Icons.check),
+            ),
+          ],
+        ),
       ),
     );
   }
