@@ -25,9 +25,9 @@ class AccountForm extends StatefulWidget {
 }
 
 class _AccountFormState extends State<AccountForm> {
-  var nameController = TextEditingController();
-  var balanceController = TextEditingController();
-  var descriptionController = TextEditingController();
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController balanceController = TextEditingController();
+  final TextEditingController descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   Color _color = randomColor();
   IconData _icon = Icons.abc;
@@ -108,6 +108,30 @@ class _AccountFormState extends State<AccountForm> {
     await _popForm();
   }
 
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final initialAccount = widget.initialAccount;
+    final account = Account(
+      name: nameController.text.trim(),
+      icon: _icon,
+      color: _color,
+      balance: double.parse(balanceController.text),
+      description: parseNullableString(descriptionController.text),
+      id: initialAccount?.id ?? 0,
+      archived: _isArchived,
+    );
+    final accountModel = context.read<AccountModel>();
+    if (initialAccount == null) {
+      await accountModel.createAccount(account);
+    } else {
+      await accountModel.updateAccount(account);
+    }
+
+    if (!mounted) return;
+    await _popForm(true);
+  }
+
   @override
   void dispose() {
     nameController
@@ -170,7 +194,7 @@ class _AccountFormState extends State<AccountForm> {
                             border: OutlineInputBorder(),
                           ),
                           validator: (data) {
-                            if (data!.isEmpty) {
+                            if (data == null || data.isEmpty) {
                               return 'Please enter a name';
                             }
                             return null;
@@ -193,12 +217,10 @@ class _AccountFormState extends State<AccountForm> {
                       border: OutlineInputBorder(),
                     ),
                     validator: (data) {
-                      if (data!.isEmpty) {
+                      if (data == null || data.isEmpty) {
                         return 'Please enter a balance';
                       }
-                      try {
-                        double.parse(data);
-                      } catch (e) {
+                      if (double.tryParse(data) == null) {
                         return 'Please enter a valid number';
                       }
                       return null;
@@ -226,7 +248,7 @@ class _AccountFormState extends State<AccountForm> {
                         SwitchListTile(
                           title: const Text('Archive'),
                           value: _isArchived,
-                          onChanged: archiveToggle,
+                          onChanged: _archiveToggle,
                         ),
                         const SizedBox(
                           height: 16,
@@ -235,9 +257,7 @@ class _AccountFormState extends State<AccountForm> {
                           label: const Text('Set balance with transaction'),
                           icon: const Icon(Icons.keyboard_tab_rounded),
                           heroTag: 'setBalanceWithTransaction',
-                          onPressed: (() {
-                            showBalanceDialog(context);
-                          }),
+                          onPressed: _showBalanceDialog,
                         ),
                         const SizedBox(
                           height: 16,
@@ -282,39 +302,16 @@ class _AccountFormState extends State<AccountForm> {
               isDeletion: widget.initialAccount != null,
               onCancelCallback: _cancelForm,
               onSubmitCallback: () {
-                Provider.of<AccountModel>(context, listen: false).deleteAccount(
-                  widget.initialAccount!.id,
-                );
+                context.read<AccountModel>().deleteAccount(
+                      widget.initialAccount!.id,
+                    );
               },
             ),
             const SizedBox(
               width: 5,
             ),
             FloatingActionButton.extended(
-              onPressed: () async {
-                if (_formKey.currentState!.validate()) {
-                  Account a = Account(
-                    name: nameController.text.trim(),
-                    icon: _icon,
-                    color: _color,
-                    balance: double.parse(balanceController.text),
-                    description:
-                        parseNullableString(descriptionController.text),
-                    id: 0,
-                    archived: _isArchived,
-                  );
-                  final accountModel =
-                      Provider.of<AccountModel>(context, listen: false);
-                  if (widget.initialAccount != null) {
-                    a.id = widget.initialAccount!.id;
-                    await accountModel.updateAccount(a);
-                  } else {
-                    await accountModel.createAccount(a);
-                  }
-                  if (!mounted) return;
-                  await _popForm(true);
-                }
-              },
+              onPressed: _save,
               label: const Text('Save'),
               icon: const Icon(Icons.save),
             ),
@@ -324,53 +321,63 @@ class _AccountFormState extends State<AccountForm> {
     );
   }
 
-  void archiveToggle(dynamic value) {
-    if (value == true) {
-      showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: const Text('Archive'),
-            content: const Text(
-              'Archiving an account removes the account from selections in the Transactions forms.\nThis does not affect any statistics.',
-            ),
-            actions: [
-              TextButton(
-                child: const Text('Cancel'),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-              ),
-              TextButton(
-                child: const Text('Ok'),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    _isArchived = true;
-                  });
-                },
-              ),
-            ],
-          );
-        },
-      );
-    } else {
+  Future<void> _archiveToggle(bool value) async {
+    if (!value) {
       setState(() {
         _isArchived = false;
       });
+      return;
+    }
+
+    final shouldArchive = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Archive'),
+          content: const Text(
+            'Archiving an account removes the account from selections in the Transactions forms.\nThis does not affect any statistics.',
+          ),
+          actions: [
+            TextButton(
+              child: const Text('Cancel'),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
+              child: const Text('Ok'),
+              onPressed: () {
+                Navigator.of(context).pop(true);
+              },
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || shouldArchive != true) return;
+    setState(() {
+      _isArchived = true;
+    });
+  }
+
+  Future<void> _showBalanceDialog() async {
+    final inputController = TextEditingController();
+    try {
+      await _showBalanceDialogContent(inputController);
+    } finally {
+      inputController.dispose();
     }
   }
 
-  Future<void> showBalanceDialog(BuildContext accountContext) async {
+  Future<void> _showBalanceDialogContent(
+    TextEditingController inputController,
+  ) async {
     final formKey = GlobalKey<FormState>();
-    var inputController = TextEditingController();
-    final navigator = Navigator.of(accountContext);
-    final accountModel = Provider.of<AccountModel>(
-      accountContext,
-      listen: false,
-    );
+    final navigator = Navigator.of(context);
+    final accountModel = context.read<AccountModel>();
     await showDialog<void>(
-      context: accountContext,
+      context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Set balance'),
@@ -385,7 +392,7 @@ class _AccountFormState extends State<AccountForm> {
               autofocus: true,
               textAlign: TextAlign.center,
               validator: (value) {
-                if (value!.isEmpty) {
+                if (value == null || value.isEmpty) {
                   return 'Enter number';
                 }
                 return null;

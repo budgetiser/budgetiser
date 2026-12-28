@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budgetiser/categories/picker/category_picker.dart';
 import 'package:budgetiser/core/database/models/category.dart';
 import 'package:budgetiser/core/database/provider/category_provider.dart';
@@ -29,8 +31,8 @@ class CategoryForm extends StatefulWidget {
 }
 
 class _CategoryFormState extends State<CategoryForm> {
-  var nameController = TextEditingController();
-  var descriptionController = TextEditingController();
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   Color _color = randomColor();
@@ -47,53 +49,44 @@ class _CategoryFormState extends State<CategoryForm> {
   bool _allowPop = false;
   List<TransactionCategory>? _allCategories;
 
-  double maxHeaderHeight = 200;
-  final ValueNotifier<double> opacity = ValueNotifier(0);
   String? _nameError;
 
   @override
   void initState() {
-    if (widget.categoryData != null) {
-      nameController.text = widget.categoryData!.name;
-      descriptionController.text = widget.categoryData!.description ?? '';
-      _color = widget.categoryData!.color;
-      _icon = widget.categoryData!.icon;
+    super.initState();
+    final category = widget.categoryData;
+    if (category != null) {
+      nameController.text = category.name;
+      descriptionController.text = category.description ?? '';
+      _color = category.color;
+      _icon = category.icon;
       _childrenFuture = _loadChildren();
-      if (widget.categoryData!.parentID != null) {
-        // fetch full parent if category has one
-        fetchParentCategory(widget.categoryData!.parentID!);
-      }
     }
-    if (widget.initialParentID != null) {
-      fetchParentCategory(widget.initialParentID!);
+    final parentId = category?.parentID ?? widget.initialParentID;
+    if (parentId != null) {
+      unawaited(_fetchParentCategory(parentId));
     }
     _initialColor = _color;
     _initialIcon = _icon;
-    _initialParentId = widget.categoryData?.parentID ?? widget.initialParentID;
+    _initialParentId = parentId;
     _parentId = _initialParentId;
-    fetchAllCategories(); // Load all categories
+    unawaited(_fetchAllCategories());
 
     nameController.addListener(_validateName);
     descriptionController.addListener(_onDescriptionChanged);
-
-    super.initState();
   }
 
-  void fetchParentCategory(int parentID) {
-    CategoryModel().getCategory(parentID).then(
-      (value) {
-        if (!mounted) return;
-        setState(() {
-          _initialParentCategory = value;
-          if (_parentId == parentID) _parentCategory = value;
-        });
-      },
-    );
+  Future<void> _fetchParentCategory(int parentId) async {
+    final parent = await context.read<CategoryModel>().getCategory(parentId);
+    if (!mounted) return;
+    setState(() {
+      _initialParentCategory = parent;
+      if (_parentId == parentId) _parentCategory = parent;
+    });
   }
 
-  void fetchAllCategories() async {
-    List<TransactionCategory> categories =
-        await CategoryModel().getAllCategories();
+  Future<void> _fetchAllCategories() async {
+    final categories = await context.read<CategoryModel>().getAllCategories();
     if (!mounted) return;
     setState(() {
       _allCategories = categories;
@@ -104,7 +97,7 @@ class _CategoryFormState extends State<CategoryForm> {
     final categoryData = widget.categoryData;
     if (categoryData == null) return [];
 
-    final categories = await CategoryModel().getAllCategories();
+    final categories = await context.read<CategoryModel>().getAllCategories();
     final children = categories
         .where((category) => category.parentID == categoryData.id)
         .toList();
@@ -185,20 +178,39 @@ class _CategoryFormState extends State<CategoryForm> {
 
   void _validateName() {
     final value = nameController.text.trim().toLowerCase();
-    if (_allCategories != null &&
-        _allCategories!.any(
+    final duplicate = _allCategories?.any(
           (category) =>
               category.id != widget.categoryData?.id &&
               category.name.toLowerCase() == value,
-        )) {
-      setState(() {
-        _nameError = 'This category name already exists';
-      });
+        ) ??
+        false;
+    final error = duplicate ? 'This category name already exists' : null;
+    if (_nameError == error) return;
+    setState(() => _nameError = error);
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final navigator = Navigator.of(context);
+    final category = TransactionCategory(
+      name: nameController.text.trim(),
+      icon: _icon,
+      color: _color,
+      description: parseNullableString(descriptionController.text),
+      archived: false,
+      parentID: _parentId,
+      id: widget.categoryData?.id ?? 0,
+    );
+    final categoryModel = context.read<CategoryModel>();
+    if (widget.categoryData == null) {
+      await categoryModel.createCategory(category);
     } else {
-      setState(() {
-        _nameError = null;
-      });
+      await categoryModel.updateCategory(category);
     }
+
+    if (!mounted) return;
+    navigator.pop(true);
   }
 
   @override
@@ -240,7 +252,8 @@ class _CategoryFormState extends State<CategoryForm> {
             CancelActionButton(
               isDeletion: widget.categoryData != null && _hasChildren == false,
               onSubmitCallback: () {
-                Provider.of<CategoryModel>(context, listen: false)
+                context
+                    .read<CategoryModel>()
                     .deleteCategory(widget.categoryData!.id);
               },
               onCancelCallback: _cancelForm,
@@ -249,32 +262,7 @@ class _CategoryFormState extends State<CategoryForm> {
               width: 5,
             ),
             FloatingActionButton.extended(
-              onPressed: () async {
-                if (!_formKey.currentState!.validate()) return;
-
-                final navigator = Navigator.of(context);
-                TransactionCategory a = TransactionCategory(
-                  name: nameController.text.trim(),
-                  icon: _icon,
-                  color: _color,
-                  description: parseNullableString(
-                    descriptionController.text,
-                  ),
-                  archived: false,
-                  parentID: _parentId,
-                  id: 0,
-                );
-                final categoryModel =
-                    Provider.of<CategoryModel>(context, listen: false);
-                if (widget.categoryData != null) {
-                  a.id = widget.categoryData!.id;
-                  await categoryModel.updateCategory(a);
-                } else {
-                  await categoryModel.createCategory(a);
-                }
-                if (!mounted) return;
-                navigator.pop(true);
-              },
+              onPressed: _save,
               label: const Text('Save'),
               icon: const Icon(Icons.check),
             ),
@@ -320,7 +308,7 @@ class _CategoryFormState extends State<CategoryForm> {
                       errorText: _nameError,
                     ),
                     validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
+                      if (value?.trim().isEmpty ?? true) {
                         return 'Please enter a value';
                       }
                       return null;
@@ -381,7 +369,7 @@ class _CategoryFormState extends State<CategoryForm> {
         const SizedBox(
           height: 16,
         ),
-        childrenOverview(),
+        _buildChildrenOverview(),
       ],
     );
   }
@@ -406,11 +394,11 @@ class _CategoryFormState extends State<CategoryForm> {
     );
   }
 
-  Widget childrenOverview() {
+  Widget _buildChildrenOverview() {
     if (widget.categoryData == null) {
-      return Container(); // new category
+      return const SizedBox.shrink();
     }
-    return FutureBuilder(
+    return FutureBuilder<List<TransactionCategory>>(
       future: _childrenFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -504,14 +492,15 @@ class _CategoryFormState extends State<CategoryForm> {
                     ),
                     TextButton(
                       onPressed: () async {
-                        await Provider.of<CategoryModel>(context, listen: false)
-                            .deleteCategory(child.id);
+                        final navigator = Navigator.of(context);
+                        final categoryModel = context.read<CategoryModel>();
+                        await categoryModel.deleteCategory(child.id);
                         if (mounted) {
                           setState(() {
                             _childrenFuture = _loadChildren();
                           });
                         }
-                        Navigator.pop(context, true);
+                        if (context.mounted) navigator.pop(true);
                       },
                       child: const Text(
                         'Delete',
@@ -596,10 +585,7 @@ class _CategoryFormState extends State<CategoryForm> {
                         ),
                         onTap: () async {
                           final navigator = Navigator.of(context);
-                          final categoryModel = Provider.of<CategoryModel>(
-                            context,
-                            listen: false,
-                          );
+                          final categoryModel = context.read<CategoryModel>();
                           final color = _color;
                           await categoryModel.updateDescendantsColor(
                             widget.categoryData!.id,
@@ -631,18 +617,20 @@ class _CategoryFormState extends State<CategoryForm> {
                                 ),
                                 TextButton(
                                   onPressed: () async {
+                                    final navigator = Navigator.of(context);
+                                    final categoryModel =
+                                        context.read<CategoryModel>();
                                     for (var child in children) {
-                                      await Provider.of<CategoryModel>(
-                                        context,
-                                        listen: false,
-                                      ).deleteCategory(child.id);
+                                      await categoryModel.deleteCategory(
+                                        child.id,
+                                      );
                                     }
                                     if (mounted) {
                                       setState(() {
                                         _childrenFuture = _loadChildren();
                                       });
                                     }
-                                    Navigator.pop(context, true);
+                                    if (context.mounted) navigator.pop(true);
                                   },
                                   child: const Text(
                                     'Remove',
@@ -673,7 +661,7 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   Future<void> _reparentChildren() async {
-    final categoryModel = Provider.of<CategoryModel>(context, listen: false);
+    final categoryModel = context.read<CategoryModel>();
     try {
       final categories = await categoryModel.getAllCategories();
       final parents = await categoryModel.getParentsList();
