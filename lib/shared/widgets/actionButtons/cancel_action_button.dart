@@ -8,6 +8,7 @@ class CancelActionButton extends StatelessWidget {
     this.isDeletion = false,
     this.deletionDescription,
     this.onSubmitCallback,
+    this.onCancelCallback,
   }) : assert(
           isDeletion ? onSubmitCallback != null : true,
           'if isDeletion is true, onSubmitCallback needs to be set',
@@ -16,6 +17,7 @@ class CancelActionButton extends StatelessWidget {
   final bool isDeletion;
   final String? deletionDescription;
   final Function()? onSubmitCallback;
+  final VoidCallback? onCancelCallback;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +47,11 @@ class CancelActionButton extends StatelessWidget {
             },
           );
         } else {
-          Navigator.of(context).pop();
+          if (onCancelCallback != null) {
+            onCancelCallback!();
+          } else {
+            Navigator.of(context).pop();
+          }
         }
       },
       child: isDeletion

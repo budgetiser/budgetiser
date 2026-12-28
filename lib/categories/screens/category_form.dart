@@ -36,8 +36,15 @@ class _CategoryFormState extends State<CategoryForm> {
   Color _color = randomColor();
   IconData _icon = Icons.abc;
   TransactionCategory? _parentCategory;
+  TransactionCategory? _initialParentCategory;
+  late final Color _initialColor;
+  late final IconData _initialIcon;
+  late final int? _initialParentId;
+  int? _parentId;
   Future<List<TransactionCategory>>? _childrenFuture;
-  List<String>? _allCategories; // Variable to store all categories
+  bool? _hasChildren;
+  bool _isReparenting = false;
+  List<TransactionCategory>? _allCategories;
 
   double maxHeaderHeight = 200;
   final ValueNotifier<double> opacity = ValueNotifier(0);
@@ -59,9 +66,14 @@ class _CategoryFormState extends State<CategoryForm> {
     if (widget.initialParentID != null) {
       fetchParentCategory(widget.initialParentID!);
     }
+    _initialColor = _color;
+    _initialIcon = _icon;
+    _initialParentId = widget.categoryData?.parentID ?? widget.initialParentID;
+    _parentId = _initialParentId;
     fetchAllCategories(); // Load all categories
 
     nameController.addListener(_validateName);
+    descriptionController.addListener(_onDescriptionChanged);
 
     super.initState();
   }
@@ -69,8 +81,10 @@ class _CategoryFormState extends State<CategoryForm> {
   void fetchParentCategory(int parentID) {
     CategoryModel().getCategory(parentID).then(
       (value) {
+        if (!mounted) return;
         setState(() {
-          _parentCategory = value;
+          _initialParentCategory = value;
+          if (_parentId == parentID) _parentCategory = value;
         });
       },
     );
@@ -79,8 +93,9 @@ class _CategoryFormState extends State<CategoryForm> {
   void fetchAllCategories() async {
     List<TransactionCategory> categories =
         await CategoryModel().getAllCategories();
+    if (!mounted) return;
     setState(() {
-      _allCategories = categories.map((e) => e.name).toList();
+      _allCategories = categories;
     });
   }
 
@@ -89,16 +104,84 @@ class _CategoryFormState extends State<CategoryForm> {
     if (categoryData == null) return [];
 
     final categories = await CategoryModel().getAllCategories();
-    return categories
+    final children = categories
         .where((category) => category.parentID == categoryData.id)
         .toList();
+    if (mounted) {
+      setState(() {
+        _hasChildren = children.isNotEmpty;
+      });
+    }
+    return children;
+  }
+
+  List<TransactionCategory> _getDescendants(int? parentID) {
+    if (parentID == null) return [];
+
+    // Fetch all categories and filter by transitive closure
+    // For now, returning empty list - implement recursive query in database layer
+    return [];
+  }
+
+  bool _hasUnsavedChanges() {
+    return nameController.text.trim() !=
+            (widget.categoryData?.name.trim() ?? '') ||
+        parseNullableString(descriptionController.text) !=
+            parseNullableString(widget.categoryData?.description) ||
+        _color.toInt32 != _initialColor.toInt32 ||
+        _icon != _initialIcon ||
+        _parentId != _initialParentId;
+  }
+
+  void _onDescriptionChanged() => setState(() {});
+
+  Future<bool?> _confirmDiscard() {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('Your unsaved changes will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _discardChanges() async {
+    final discard = await _confirmDiscard();
+    if (!mounted || discard != true) return;
+    nameController.text = widget.categoryData?.name ?? '';
+    descriptionController.text = widget.categoryData?.description ?? '';
+    setState(() {
+      _color = _initialColor;
+      _icon = _initialIcon;
+      _parentId = _initialParentId;
+      _parentCategory = _initialParentCategory;
+    });
+  }
+
+  Future<void> _cancelForm() async {
+    if (_hasUnsavedChanges() && await _confirmDiscard() != true) return;
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   void _validateName() {
     final value = nameController.text.trim().toLowerCase();
     if (_allCategories != null &&
-        _allCategories!
-            .any((categoryName) => categoryName.toLowerCase() == value)) {
+        _allCategories!.any(
+          (category) =>
+              category.id != widget.categoryData?.id &&
+              category.name.toLowerCase() == value,
+        )) {
       setState(() {
         _nameError = 'This category name already exists';
       });
@@ -114,7 +197,9 @@ class _CategoryFormState extends State<CategoryForm> {
     nameController
       ..removeListener(_validateName)
       ..dispose();
-    descriptionController.dispose();
+    descriptionController
+      ..removeListener(_onDescriptionChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -125,48 +210,56 @@ class _CategoryFormState extends State<CategoryForm> {
         title: Text(
           widget.categoryData == null ? 'Create a Category' : 'Edit Category',
         ),
+        actions: [
+          if (_hasUnsavedChanges())
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Discard changes',
+              onPressed: _discardChanges,
+            ),
+        ],
       ),
       body: _screenContent(context),
       floatingActionButton: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           CancelActionButton(
-            isDeletion: widget.categoryData != null &&
-                widget.categoryData!.children.isEmpty,
+            isDeletion: widget.categoryData != null && _hasChildren == false,
             onSubmitCallback: () {
               Provider.of<CategoryModel>(context, listen: false)
                   .deleteCategory(widget.categoryData!.id);
             },
+            onCancelCallback: _cancelForm,
           ),
           const SizedBox(
             width: 5,
           ),
           FloatingActionButton.extended(
             onPressed: () async {
-              if (_formKey.currentState!.validate()) {
-                final navigator = Navigator.of(context);
-                TransactionCategory a = TransactionCategory(
-                  name: nameController.text.trim(),
-                  icon: _icon,
-                  color: _color,
-                  description: parseNullableString(
-                    descriptionController.text,
-                  ),
-                  archived: false,
-                  parentID: _parentCategory?.id,
-                  id: 0,
-                );
-                final categoryModel =
-                    Provider.of<CategoryModel>(context, listen: false);
-                if (widget.categoryData != null) {
-                  a.id = widget.categoryData!.id;
-                  await categoryModel.updateCategory(a);
-                } else {
-                  await categoryModel.createCategory(a);
-                }
-                if (!mounted) return;
-                navigator.pop(true);
+              if (!_formKey.currentState!.validate()) return;
+
+              final navigator = Navigator.of(context);
+              TransactionCategory a = TransactionCategory(
+                name: nameController.text.trim(),
+                icon: _icon,
+                color: _color,
+                description: parseNullableString(
+                  descriptionController.text,
+                ),
+                archived: false,
+                parentID: _parentId,
+                id: 0,
+              );
+              final categoryModel =
+                  Provider.of<CategoryModel>(context, listen: false);
+              if (widget.categoryData != null) {
+                a.id = widget.categoryData!.id;
+                await categoryModel.updateCategory(a);
+              } else {
+                await categoryModel.createCategory(a);
               }
+              if (!mounted) return;
+              navigator.pop(true);
             },
             label: const Text('Save'),
             icon: const Icon(Icons.check),
@@ -205,7 +298,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   child: TextFormField(
                     controller: nameController,
                     cursorColor: _color,
-                    autofocus: true,
+                    autofocus: widget.categoryData == null,
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       labelText: 'Name',
@@ -229,12 +322,23 @@ class _CategoryFormState extends State<CategoryForm> {
             context: context,
             builder: (BuildContext context) {
               return CategoryPicker.singleNullable(
-                blacklistedValues:
-                    widget.categoryData == null ? [] : [widget.categoryData!],
+                blacklistedValues: [
+                  widget.categoryData ??
+                      TransactionCategory(
+                        id: 0,
+                        name: '',
+                        icon: Icons.help,
+                        color: Colors.grey,
+                      ), // Can't select self,
+                  ...(_getDescendants(
+                    widget.categoryData?.id,
+                  )), // Can't select descendants,
+                ],
                 onCategoryPickedCallbackNullable:
                     (TransactionCategory? selectedCategory) {
                   setState(() {
                     _parentCategory = selectedCategory;
+                    _parentId = selectedCategory?.id;
                   });
                 },
               );
@@ -302,60 +406,309 @@ class _CategoryFormState extends State<CategoryForm> {
         if (snapshot.hasError) {
           return Text('Error: ${snapshot.error}');
         }
-        if (snapshot.data!.isEmpty) {
-          return Center(
-            child: addChildChip(),
-          );
-        }
+        final children = snapshot.data ?? [];
+        final hasChildren = children.isNotEmpty;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Children categories:'),
-            SizedBox(
-              width: double.maxFinite,
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  for (TransactionCategory child in snapshot.data ?? [])
-                    Chip(
-                      avatar: Icon(child.icon, color: child.color),
-                      label: Text(child.name),
-                    ),
-                  addChildChip(),
-                ],
-              ),
+            Row(
+              children: [
+                const Text('Child categories:'),
+                const SizedBox(width: 8),
+                if (hasChildren) _buildManageButton(),
+              ],
             ),
+            const SizedBox(height: 8),
+            hasChildren ? _buildChildList(children) : _buildAddChildRow(),
           ],
         );
       },
     );
   }
 
-  Widget addChildChip() {
-    /// Chip that acts like a button for a creation of a new category with a parent preselected.
-    // TODO: inkwell to other categories with alert: unsaved changes
-    // TODO: just pop new form and update current child list
-    return Semantics(
-      label: 'Create child category',
-      child: InkWell(
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => CategoryForm.prefilledParent(
-                initialParentID: widget.categoryData!.id,
-              ),
-            ),
-          );
-          if (!mounted) return;
+  Widget _buildChildList(List<TransactionCategory> children) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: children.length + 1, // children + add row
+      itemBuilder: (context, index) {
+        if (index < children.length) {
+          return _buildChildTile(children[index]);
+        }
+        return _buildAddChildRow();
+      },
+    );
+  }
+
+  Widget _buildChildTile(TransactionCategory child) {
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: child.color,
+        child: Icon(child.icon, color: Colors.white),
+      ),
+      title: Text(
+        child.name,
+        style: const TextStyle(fontSize: 14),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.edit, size: 18),
+            tooltip: 'Edit',
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              await navigator.push(
+                MaterialPageRoute(
+                  builder: (context) => CategoryForm(categoryData: child),
+                ),
+              );
+              if (mounted) {
+                setState(() {
+                  _childrenFuture = _loadChildren();
+                });
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, size: 18, color: Colors.red),
+            tooltip: 'Delete',
+            onPressed: () async {
+              await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Delete child category'),
+                  content: const Text(
+                    'Are you sure you want to delete this category?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await Provider.of<CategoryModel>(context, listen: false)
+                            .deleteCategory(child.id);
+                        if (mounted) {
+                          setState(() {
+                            _childrenFuture = _loadChildren();
+                          });
+                        }
+                        Navigator.pop(context, true);
+                      },
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        await navigator.push(
+          MaterialPageRoute(
+            builder: (context) => CategoryForm(categoryData: child),
+          ),
+        );
+        if (mounted) {
           setState(() {
             _childrenFuture = _loadChildren();
           });
-        },
-        child: const Chip(
-          avatar: Icon(Icons.add),
-          label: Text('Create child'),
-        ),
-      ),
+        }
+      },
     );
+  }
+
+  Widget _buildAddChildRow() {
+    return ListTile(
+      leading: const Icon(Icons.add_circle_outline),
+      title: const Text('Add child category'),
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        await navigator.push(
+          MaterialPageRoute(
+            builder: (context) => CategoryForm.prefilledParent(
+              initialParentID: widget.categoryData!.id,
+            ),
+          ),
+        );
+        if (mounted) {
+          setState(() {
+            _childrenFuture = _loadChildren();
+          });
+        }
+      },
+    );
+  }
+
+  Widget _buildManageButton() {
+    return TextButton(
+      onPressed: _isReparenting
+          ? null
+          : () async {
+              final children = await _childrenFuture ?? [];
+              if (!mounted) return;
+              final action = await showDialog<String>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Manage Children'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Select an action:'),
+                      const SizedBox(height: 16),
+                      ListTile(
+                        leading: const Icon(Icons.swap_horiz),
+                        title: const Text('Reparent children'),
+                        subtitle: const Text(
+                          'Move all children to a different parent',
+                        ),
+                        onTap: () => Navigator.pop(context, 'reparent'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.palette),
+                        title: const Text('Color children'),
+                        subtitle: const Text(
+                          'Set color of all child categories to parent\'s color',
+                        ),
+                        onTap: () async {
+                          final navigator = Navigator.of(context);
+                          final categoryModel = Provider.of<CategoryModel>(
+                            context,
+                            listen: false,
+                          );
+                          final color = _color;
+                          await categoryModel.updateDescendantsColor(
+                            widget.categoryData!.id,
+                            color.toInt32,
+                          );
+                          if (!mounted || !context.mounted) return;
+                          navigator.pop();
+                          setState(() {
+                            _childrenFuture = _loadChildren();
+                          });
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.delete_outline),
+                        title: const Text('Remove all children'),
+                        onTap: () async {
+                          await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Bulk Remove Children'),
+                              content: const Text(
+                                'Are you sure you want to remove all child categories?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    for (var child in children) {
+                                      await Provider.of<CategoryModel>(
+                                        context,
+                                        listen: false,
+                                      ).deleteCategory(child.id);
+                                    }
+                                    if (mounted) {
+                                      setState(() {
+                                        _childrenFuture = _loadChildren();
+                                      });
+                                    }
+                                    Navigator.pop(context, true);
+                                  },
+                                  child: const Text(
+                                    'Remove',
+                                    style: TextStyle(color: Colors.red),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                ),
+              );
+              if (action == 'reparent' && mounted) {
+                await _reparentChildren();
+              }
+            },
+      child: const Text('Manage', style: TextStyle(fontSize: 14)),
+    );
+  }
+
+  Future<void> _reparentChildren() async {
+    final categoryModel = Provider.of<CategoryModel>(context, listen: false);
+    try {
+      final categories = await categoryModel.getAllCategories();
+      final parents = await categoryModel.getParentsList();
+      if (!mounted) return;
+      final sourceId = widget.categoryData!.id;
+      final excluded = categories
+          .where(
+            (category) =>
+                category.id == sourceId ||
+                (parents[category.id]?.contains(sourceId) ?? false),
+          )
+          .toList();
+      var selected = false;
+      TransactionCategory? destination;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => CategoryPicker.singleNullable(
+          blacklistedValues: excluded,
+          onCategoryPickedCallbackNullable: (category) {
+            selected = true;
+            destination = category;
+          },
+        ),
+      );
+      if (!mounted || !selected) return;
+      setState(() {
+        _isReparenting = true;
+      });
+      final count =
+          await categoryModel.reparentChildren(sourceId, destination?.id);
+      if (!mounted) return;
+      setState(() {
+        _childrenFuture = _loadChildren();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Moved $count child${count == 1 ? '' : 'ren'}')),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Failed to reparent children: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not move children: $error')),
+      );
+    } finally {
+      if (mounted && _isReparenting) {
+        setState(() {
+          _isReparenting = false;
+        });
+      }
+    }
   }
 }

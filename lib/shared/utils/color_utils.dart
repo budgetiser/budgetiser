@@ -85,4 +85,9 @@ extension ColorEx on Color {
         floatToInt8(g) << 8 |
         floatToInt8(b) << 0;
   }
+
+  /// Returns a hex string representation of the color (e.g., "#FF5733").
+  String toHex() {
+    return '#${(a * 255).toInt().toRadixString(16).padLeft(2, '0')}${(r * 255).toInt().toRadixString(16).padLeft(2, '0')}${(g * 255).toInt().toRadixString(16).padLeft(2, '0')}${(b * 255).toInt().toRadixString(16).padLeft(2, '0')}';
+  }
 }

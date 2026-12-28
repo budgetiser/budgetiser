@@ -76,9 +76,75 @@ class CategoryModel extends ChangeNotifier {
   Future<void> moveCategoryByID(int category, int? newParent) async {
     var db = await DatabaseHelper.instance.database;
     await db.transaction((txn) async {
-      // Unlink all links not coming from us or our children to
-      // us or our children.
-      String unlinkQuery = ('''
+      await _moveCategoryInTransaction(txn, category, newParent);
+    });
+  }
+
+  /// Moves all direct children, including their subtrees, in one transaction.
+  Future<int> reparentChildren(int parentId, int? newParentId) async {
+    final db = await DatabaseHelper.instance.database;
+    final count = await db.transaction((txn) async {
+      final source = await txn.query(
+        'category',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [parentId],
+      );
+      if (source.isEmpty) throw StateError('Parent category not found');
+      if (newParentId == parentId) return 0;
+
+      if (newParentId != null) {
+        final destination = await txn.query(
+          'category',
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [newParentId],
+        );
+        if (destination.isEmpty) {
+          throw StateError('Destination category not found');
+        }
+        final invalidDestination = await txn.rawQuery(
+          '''
+          SELECT 1 FROM categoryBridge children
+          JOIN categoryBridge subtree ON subtree.parent_id = children.child_id
+          WHERE children.parent_id = ? AND children.distance = 1
+            AND subtree.child_id = ?
+          LIMIT 1
+        ''',
+          [parentId, newParentId],
+        );
+        if (invalidDestination.isNotEmpty) {
+          throw StateError('Cannot move children into their own subtree');
+        }
+      }
+
+      final children = await txn.query(
+        'categoryBridge',
+        columns: ['child_id'],
+        where: 'parent_id = ? AND distance = 1',
+        whereArgs: [parentId],
+      );
+      for (final child in children) {
+        await _moveCategoryInTransaction(
+          txn,
+          child['child_id'] as int,
+          newParentId,
+        );
+      }
+      return children.length;
+    });
+    if (count > 0) _notifyCategoryUpdate();
+    return count;
+  }
+
+  Future<void> _moveCategoryInTransaction(
+    Transaction txn,
+    int category,
+    int? newParent,
+  ) async {
+    // Unlink all links not coming from us or our children to
+    // us or our children.
+    String unlinkQuery = ('''
       DELETE FROM categoryBridge
       WHERE child_id IN(
         SELECT child_id
@@ -92,12 +158,12 @@ class CategoryModel extends ChangeNotifier {
         AND parent_id != child_id
       );
       ''');
-      await txn.rawDelete(unlinkQuery, [category, category]);
+    await txn.rawDelete(unlinkQuery, [category, category]);
 
-      if (newParent != null) {
-        // If newParent==null, we do not need to link us or our childs
-        // to any other parents.
-        String relinkQuery = ('''
+    if (newParent != null) {
+      // If newParent==null, we do not need to link us or our childs
+      // to any other parents.
+      String relinkQuery = ('''
         INSERT INTO categoryBridge
         SELECT a.parent_id, b.child_id, (a.distance+b.distance+1)
         FROM categoryBridge a
@@ -105,9 +171,8 @@ class CategoryModel extends ChangeNotifier {
         WHERE a.child_id=?
         AND b.parent_id=?;
         ''');
-        await txn.rawInsert(relinkQuery, [newParent, category]);
-      }
-    });
+      await txn.rawInsert(relinkQuery, [newParent, category]);
+    }
   }
 
   Future<void> removeFromCategoryBridgeByID(int category) async {
@@ -136,7 +201,7 @@ class CategoryModel extends ChangeNotifier {
     var db = await DatabaseHelper.instance.database;
     // final List<Map<String, dynamic>> map = await db.query('category');
     var map = await db.rawQuery('''
-    SELECT 
+    SELECT
         c.id,
         c.name,
         c.icon,
@@ -145,15 +210,15 @@ class CategoryModel extends ChangeNotifier {
         c.archived,
         cb.parent_id,
         GROUP_CONCAT(cb2.child_id) AS children
-    FROM 
+    FROM
         category c
-    LEFT JOIN 
+    LEFT JOIN
         categoryBridge cb ON c.id = cb.child_id
         AND cb.distance = 1
-    LEFT JOIN 
+    LEFT JOIN
         categoryBridge cb2 ON c.id = cb2.parent_id
         AND cb2.distance = 1
-    GROUP BY 
+    GROUP BY
         c.id, c.name, c.icon, c.color, c.description, c.archived, cb.parent_id;
     ''');
     var newMap = map.map(
@@ -199,7 +264,7 @@ class CategoryModel extends ChangeNotifier {
       );
     } else {
       await db.execute('''
-        INSERT INTO category (id, name, icon, color, description, archived) 
+        INSERT INTO category (id, name, icon, color, description, archived)
         VALUES (?, ?, ?, ?, ?, ?);
       ''', [
         // TODO: why map
@@ -277,5 +342,34 @@ class CategoryModel extends ChangeNotifier {
       await moveCategoryByID(category.id, category.parentID);
     }
     _notifyCategoryUpdate();
+  }
+
+  /// Updates only the color field of a category.
+  Future<void> updateCategoryColor(int id, int color) async {
+    var db = await DatabaseHelper.instance.database;
+    await db.update(
+      'category',
+      {'color': color},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _notifyCategoryUpdate();
+  }
+
+  /// Updates the color of every descendant without changing the parent.
+  Future<void> updateDescendantsColor(int parentId, int color) async {
+    final db = await DatabaseHelper.instance.database;
+    final updated = await db.update(
+      'category',
+      {'color': color},
+      where: '''
+        id IN (
+          SELECT child_id FROM categoryBridge
+          WHERE parent_id = ? AND distance > 0
+        )
+      ''',
+      whereArgs: [parentId],
+    );
+    if (updated > 0) _notifyCategoryUpdate();
   }
 }
