@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budgetiser/shared/widgets/dialogs/confirmation_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ class CancelActionButton extends StatelessWidget {
     this.isDeletion = false,
     this.deletionDescription,
     this.onSubmitCallback,
+    this.onCancelCallback,
   }) : assert(
           isDeletion ? onSubmitCallback != null : true,
           'if isDeletion is true, onSubmitCallback needs to be set',
@@ -15,7 +18,8 @@ class CancelActionButton extends StatelessWidget {
 
   final bool isDeletion;
   final String? deletionDescription;
-  final Function()? onSubmitCallback;
+  final FutureOr<void> Function()? onSubmitCallback;
+  final VoidCallback? onCancelCallback;
 
   @override
   Widget build(BuildContext context) {
@@ -23,40 +27,40 @@ class CancelActionButton extends StatelessWidget {
       heroTag: 'cancel',
       backgroundColor: Theme.of(context).colorScheme.errorContainer,
       mini: true,
-      onPressed: () {
+      onPressed: () async {
         if (isDeletion) {
-          showDialog(
+          final confirmed = await showDialog<bool>(
             context: context,
-            builder: (BuildContext context) {
+            barrierDismissible: false,
+            builder: (BuildContext dialogContext) {
               return ConfirmationDialog(
                 title: 'Attention',
                 description: deletionDescription != null
                     ? deletionDescription!
                     : "Are you sure to delete this item? All connected Items will deleted, too. This action can't be undone!",
-                onSubmitCallback: () {
-                  onSubmitCallback!();
-                  Navigator.of(context).pop();
-                  Navigator.of(context).pop();
-                },
-                onCancelCallback: () {
-                  Navigator.pop(context);
+                onSubmitCallback: () async {
+                  await onSubmitCallback!();
+                  return true;
                 },
               );
             },
           );
+          if (confirmed == true &&
+              context.mounted &&
+              ModalRoute.of(context)?.isCurrent == true) {
+            Navigator.of(context).pop();
+          }
         } else {
-          Navigator.of(context).pop();
+          if (onCancelCallback != null) {
+            onCancelCallback!();
+          } else {
+            Navigator.of(context).pop();
+          }
         }
       },
       child: isDeletion
-          ? const Icon(
-              Icons.delete_outline,
-              semanticLabel: 'delete',
-            )
-          : const Icon(
-              Icons.close,
-              semanticLabel: 'cancel form',
-            ),
+          ? const Icon(Icons.delete_outline, semanticLabel: 'delete')
+          : const Icon(Icons.close, semanticLabel: 'cancel form'),
     );
   }
 }

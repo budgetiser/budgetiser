@@ -11,6 +11,7 @@ class SelectCurrencyListTile extends StatefulWidget {
 class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
   final _currencyFormKey = GlobalKey<FormState>();
   final inputControllerCurrency = TextEditingController(text: '');
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -38,8 +39,10 @@ class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
           subtitle: const Text(
             'No effect on values',
           ),
+          enabled: !_isSaving,
           onTap: () async {
-            await showDialog(
+            if (_isSaving) return;
+            final selectedCurrency = await showDialog<String>(
               context: context,
               builder: (BuildContext context) {
                 return SimpleDialog(
@@ -68,12 +71,8 @@ class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
                               decoration: const InputDecoration(
                                 labelText: 'Currency',
                               ),
-                              onFieldSubmitted: (value) async {
-                                await _setCurrency(value);
-                                if (context.mounted) {
-                                  Navigator.of(context).pop();
-                                }
-                              },
+                              onFieldSubmitted: (value) =>
+                                  Navigator.of(context).pop(value),
                             ),
                           ),
                           Row(
@@ -98,14 +97,10 @@ class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
                                 label: 'Save currency',
                                 button: true,
                                 child: FloatingActionButton(
-                                  onPressed: () async {
-                                    await _setCurrency(
-                                      inputControllerCurrency.text.toString(),
-                                    );
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
+                                  onPressed: () => Navigator.pop(
+                                    context,
+                                    inputControllerCurrency.text,
+                                  ),
                                   backgroundColor: Colors.green,
                                   mini: true,
                                   child: const Icon(
@@ -123,7 +118,25 @@ class _SelectCurrencyListTileState extends State<SelectCurrencyListTile> {
                 );
               },
             );
+            if (!mounted) return;
             inputControllerCurrency.clear();
+            if (selectedCurrency == null) return;
+            setState(() => _isSaving = true);
+            try {
+              await _setCurrency(selectedCurrency);
+            } catch (error, stackTrace) {
+              debugPrint('Failed to save currency: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              if (mounted && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Could not save currency: $error'),
+                  ),
+                );
+              }
+            } finally {
+              if (mounted) setState(() => _isSaving = false);
+            }
           },
         );
       },

@@ -136,11 +136,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
         // Collect all parent ids up the tree
         TransactionCategory current = category;
+        final visitedIds = <int>{current.id};
         while (current.parentID != null) {
-          parentIds.add(current.parentID!);
-          current = fullCategoryList.firstWhere(
-            (c) => c.id == current.parentID,
+          final parentId = current.parentID!;
+          if (visitedIds.contains(parentId)) break;
+
+          final matchingParents = fullCategoryList.where(
+            (c) => c.id == parentId,
           );
+          if (matchingParents.isEmpty) break;
+
+          parentIds.add(parentId);
+          visitedIds.add(parentId);
+          current = matchingParents.first;
         }
       }
     }

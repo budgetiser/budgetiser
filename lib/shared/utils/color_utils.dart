@@ -85,4 +85,14 @@ extension ColorEx on Color {
         floatToInt8(g) << 8 |
         floatToInt8(b) << 0;
   }
+
+  /// Returns the RGB hex representation of the color (e.g., "#FF5733").
+  ///
+  /// The alpha channel is omitted.
+  String toHex() {
+    final red = (r * 255).round().toRadixString(16).padLeft(2, '0');
+    final green = (g * 255).round().toRadixString(16).padLeft(2, '0');
+    final blue = (b * 255).round().toRadixString(16).padLeft(2, '0');
+    return '#${red.toUpperCase()}${green.toUpperCase()}${blue.toUpperCase()}';
+  }
 }

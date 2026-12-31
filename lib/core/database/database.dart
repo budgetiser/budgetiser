@@ -165,7 +165,7 @@ class DatabaseHelper {
   }
 
   /// Imports the database from a file in the Download folder. Overwrites the current database.
-  void importDatabaseFromPath(String path) async {
+  Future<void> importDatabaseFromPath(String path) async {
     Uint8List fileContent = await File(path).readAsBytes();
     final dbPath = File('${await getDatabasesPath()}/$databaseName');
     await dbPath.writeAsBytes(fileContent);
