@@ -12,11 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AccountForm extends StatefulWidget {
-  const AccountForm({
-    super.key,
-    this.initialAccount,
-    this.onViewTransactions,
-  });
+  const AccountForm({super.key, this.initialAccount, this.onViewTransactions});
   final Account? initialAccount;
   final ValueChanged<Account>? onViewTransactions;
 
@@ -35,6 +31,7 @@ class _AccountFormState extends State<AccountForm> {
   late final Color _initialColor;
   late final IconData _initialIcon;
   late final bool _initialArchived;
+  double? _savedBalance;
   bool _allowPop = false;
 
   @override
@@ -42,12 +39,14 @@ class _AccountFormState extends State<AccountForm> {
     super.initState();
     if (widget.initialAccount != null) {
       nameController.text = widget.initialAccount!.name;
-      balanceController.text =
-          widget.initialAccount!.balance.toStringAsFixed(2);
+      balanceController.text = widget.initialAccount!.balance.toStringAsFixed(
+        2,
+      );
       descriptionController.text = widget.initialAccount!.description ?? '';
       _color = widget.initialAccount!.color;
       _icon = widget.initialAccount!.icon;
       _isArchived = widget.initialAccount!.archived;
+      _savedBalance = widget.initialAccount!.balance;
     }
     _initialColor = _color;
     _initialIcon = _icon;
@@ -61,7 +60,7 @@ class _AccountFormState extends State<AccountForm> {
     final account = widget.initialAccount;
     return nameController.text.trim() != (account?.name.trim() ?? '') ||
         balanceController.text.trim() !=
-            (account?.balance.toStringAsFixed(2) ?? '') ||
+            (_savedBalance?.toStringAsFixed(2) ?? '') ||
         parseNullableString(descriptionController.text) !=
             parseNullableString(account?.description) ||
         _color.toInt32 != _initialColor.toInt32 ||
@@ -100,6 +99,13 @@ class _AccountFormState extends State<AccountForm> {
       if (!mounted) return;
     }
     Navigator.of(context).pop(result);
+  }
+
+  Future<void> _allowPopForDestructiveAction() async {
+    setState(() {
+      _allowPop = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
   }
 
   Future<void> _cancelForm() async {
@@ -182,9 +188,7 @@ class _AccountFormState extends State<AccountForm> {
                           });
                         },
                       ),
-                      const SizedBox(
-                        width: 16,
-                      ),
+                      const SizedBox(width: 16),
                       Flexible(
                         child: TextFormField(
                           controller: nameController,
@@ -203,9 +207,7 @@ class _AccountFormState extends State<AccountForm> {
                       ),
                     ],
                   ),
-                  const SizedBox(
-                    height: 16,
-                  ),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: balanceController,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -226,9 +228,7 @@ class _AccountFormState extends State<AccountForm> {
                       return null;
                     },
                   ),
-                  const SizedBox(
-                    height: 16,
-                  ),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: descriptionController,
                     keyboardType: TextInputType.multiline,
@@ -242,26 +242,20 @@ class _AccountFormState extends State<AccountForm> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const SizedBox(
-                          height: 16,
-                        ),
+                        const SizedBox(height: 16),
                         SwitchListTile(
                           title: const Text('Archive'),
                           value: _isArchived,
                           onChanged: _archiveToggle,
                         ),
-                        const SizedBox(
-                          height: 16,
-                        ),
+                        const SizedBox(height: 16),
                         FloatingActionButton.extended(
                           label: const Text('Set balance with transaction'),
                           icon: const Icon(Icons.keyboard_tab_rounded),
                           heroTag: 'setBalanceWithTransaction',
                           onPressed: _showBalanceDialog,
                         ),
-                        const SizedBox(
-                          height: 16,
-                        ),
+                        const SizedBox(height: 16),
                         FloatingActionButton.extended(
                           label: const Text('View all transactions'),
                           icon: const Icon(Icons.list),
@@ -269,9 +263,8 @@ class _AccountFormState extends State<AccountForm> {
                           onPressed: () {
                             if (widget.onViewTransactions != null) {
                               final account = widget.initialAccount!;
-                              Navigator.of(context).popUntil(
-                                (route) => route.isFirst,
-                              );
+                              Navigator.of(context)
+                                  .popUntil((route) => route.isFirst);
                               widget.onViewTransactions!(account);
                               return;
                             }
@@ -301,15 +294,15 @@ class _AccountFormState extends State<AccountForm> {
             CancelActionButton(
               isDeletion: widget.initialAccount != null,
               onCancelCallback: _cancelForm,
-              onSubmitCallback: () {
-                context.read<AccountModel>().deleteAccount(
-                      widget.initialAccount!.id,
-                    );
+              onSubmitCallback: () async {
+                await context
+                    .read<AccountModel>()
+                    .deleteAccount(widget.initialAccount!.id);
+                if (!mounted) return;
+                await _allowPopForDestructiveAction();
               },
             ),
-            const SizedBox(
-              width: 5,
-            ),
+            const SizedBox(width: 5),
             FloatingActionButton.extended(
               onPressed: _save,
               label: const Text('Save'),
@@ -430,7 +423,9 @@ class _AccountFormState extends State<AccountForm> {
                     targetBalance,
                   );
                   if (!mounted) return;
-                  navigator.pop();
+                  _savedBalance = targetBalance;
+                  balanceController.text = targetBalance.toStringAsFixed(2);
+                  await _cancelForm();
                 }
               },
               label: const Text('Set'),

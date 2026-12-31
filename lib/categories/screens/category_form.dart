@@ -6,6 +6,7 @@ import 'package:budgetiser/core/database/provider/category_provider.dart';
 import 'package:budgetiser/shared/utils/color_utils.dart';
 import 'package:budgetiser/shared/utils/data_types_utils.dart';
 import 'package:budgetiser/shared/widgets/actionButtons/cancel_action_button.dart';
+import 'package:budgetiser/shared/widgets/dialogs/confirmation_dialog.dart';
 import 'package:budgetiser/shared/widgets/forms/custom_input_field.dart';
 import 'package:budgetiser/shared/widgets/forms/screen_forms.dart';
 import 'package:budgetiser/shared/widgets/picker/icon_color/icon_color_picker.dart';
@@ -15,14 +16,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CategoryForm extends StatefulWidget {
-  const CategoryForm({
-    super.key,
-    this.categoryData,
-  }) : initialParentID = null;
-  const CategoryForm.prefilledParent({
-    super.key,
-    required this.initialParentID,
-  }) : categoryData = null;
+  const CategoryForm({super.key, this.categoryData}) : initialParentID = null;
+  const CategoryForm.prefilledParent({super.key, required this.initialParentID})
+      : categoryData = null;
   final TransactionCategory? categoryData;
   final int? initialParentID;
 
@@ -91,6 +87,7 @@ class _CategoryFormState extends State<CategoryForm> {
     setState(() {
       _allCategories = categories;
     });
+    _validateName();
   }
 
   Future<List<TransactionCategory>> _loadChildren() async {
@@ -110,11 +107,29 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   List<TransactionCategory> _getDescendants(int? parentID) {
-    if (parentID == null) return [];
+    final categories = _allCategories;
+    if (parentID == null || categories == null) return [];
 
-    // Fetch all categories and filter by transitive closure
-    // For now, returning empty list - implement recursive query in database layer
-    return [];
+    final childrenByParent = <int, List<TransactionCategory>>{};
+    for (final category in categories) {
+      final parentId = category.parentID;
+      if (parentId == null) continue;
+      childrenByParent.putIfAbsent(parentId, () => []).add(category);
+    }
+
+    final descendants = <TransactionCategory>[];
+    final visited = <int>{parentID};
+    final pending = <int>[parentID];
+    while (pending.isNotEmpty) {
+      final currentId = pending.removeLast();
+      for (final child
+          in childrenByParent[currentId] ?? <TransactionCategory>[]) {
+        if (!visited.add(child.id)) continue;
+        descendants.add(child);
+        pending.add(child.id);
+      }
+    }
+    return descendants;
   }
 
   bool _hasUnsavedChanges() {
@@ -190,6 +205,8 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   Future<void> _save() async {
+    await _fetchAllCategories();
+    if (!mounted) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final navigator = Navigator.of(context);
@@ -208,9 +225,38 @@ class _CategoryFormState extends State<CategoryForm> {
     } else {
       await categoryModel.updateCategory(category);
     }
-
     if (!mounted) return;
     navigator.pop(true);
+  }
+
+  Future<void> _allowPopForDestructiveAction() async {
+    setState(() {
+      _allowPop = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _selectParent() async {
+    await _fetchAllCategories();
+    if (!mounted) return;
+
+    final category = widget.categoryData;
+    final blacklisted = [
+      if (category != null) category,
+      ..._getDescendants(category?.id),
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (context) => CategoryPicker.singleNullable(
+        blacklistedValues: blacklisted,
+        onCategoryPickedCallbackNullable: (selectedCategory) {
+          setState(() {
+            _parentCategory = selectedCategory;
+            _parentId = selectedCategory?.id;
+          });
+        },
+      ),
+    );
   }
 
   @override
@@ -251,16 +297,16 @@ class _CategoryFormState extends State<CategoryForm> {
           children: [
             CancelActionButton(
               isDeletion: widget.categoryData != null && _hasChildren == false,
-              onSubmitCallback: () {
-                context
+              onSubmitCallback: () async {
+                await context
                     .read<CategoryModel>()
                     .deleteCategory(widget.categoryData!.id);
+                if (!mounted) return;
+                await _allowPopForDestructiveAction();
               },
               onCancelCallback: _cancelForm,
             ),
-            const SizedBox(
-              width: 5,
-            ),
+            const SizedBox(width: 5),
             FloatingActionButton.extended(
               onPressed: _save,
               label: const Text('Save'),
@@ -291,9 +337,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   });
                 },
               ),
-              const SizedBox(
-                width: 16,
-              ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Form(
                   key: _formKey,
@@ -311,7 +355,7 @@ class _CategoryFormState extends State<CategoryForm> {
                       if (value?.trim().isEmpty ?? true) {
                         return 'Please enter a value';
                       }
-                      return null;
+                      return _nameError;
                     },
                   ),
                 ),
@@ -321,41 +365,14 @@ class _CategoryFormState extends State<CategoryForm> {
         ),
         CustomInputFieldBorder(
           title: 'Parent',
-          onTap: () => showDialog(
-            context: context,
-            builder: (BuildContext context) {
-              return CategoryPicker.singleNullable(
-                blacklistedValues: [
-                  widget.categoryData ??
-                      TransactionCategory(
-                        id: 0,
-                        name: '',
-                        icon: Icons.help,
-                        color: Colors.grey,
-                      ), // Can't select self,
-                  ...(_getDescendants(
-                    widget.categoryData?.id,
-                  )), // Can't select descendants,
-                ],
-                onCategoryPickedCallbackNullable:
-                    (TransactionCategory? selectedCategory) {
-                  setState(() {
-                    _parentCategory = selectedCategory;
-                    _parentId = selectedCategory?.id;
-                  });
-                },
-              );
-            },
-          ),
+          onTap: _selectParent,
           child: InkWell(
             child: _parentCategory != null
                 ? SelectableIconWithText(_parentCategory!)
                 : const Text('Select Parent'),
           ),
         ),
-        const SizedBox(
-          height: 16,
-        ),
+        const SizedBox(height: 16),
         TextFormField(
           controller: descriptionController,
           minLines: 3,
@@ -366,9 +383,7 @@ class _CategoryFormState extends State<CategoryForm> {
             alignLabelWithHint: true,
           ),
         ),
-        const SizedBox(
-          height: 16,
-        ),
+        const SizedBox(height: 16),
         _buildChildrenOverview(),
       ],
     );
@@ -376,19 +391,14 @@ class _CategoryFormState extends State<CategoryForm> {
 
   Widget _deadSpaceContent() {
     if (_parentCategory == null) {
-      return const Center(
-        child: Text('No parent'),
-      );
+      return const Center(child: Text('No parent'));
     }
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Text('Parent:'),
-          SelectableIconWithText(
-            _parentCategory!,
-            size: 30,
-          ),
+          SelectableIconWithText(_parentCategory!, size: 30),
         ],
       ),
     );
@@ -402,9 +412,7 @@ class _CategoryFormState extends State<CategoryForm> {
       future: _childrenFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
           return Text('Error: ${snapshot.error}');
@@ -450,10 +458,7 @@ class _CategoryFormState extends State<CategoryForm> {
         backgroundColor: child.color,
         child: Icon(child.icon, color: Colors.white),
       ),
-      title: Text(
-        child.name,
-        style: const TextStyle(fontSize: 14),
-      ),
+      title: Text(child.name, style: const TextStyle(fontSize: 14)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -476,41 +481,33 @@ class _CategoryFormState extends State<CategoryForm> {
           ),
           IconButton(
             icon: const Icon(Icons.delete, size: 18, color: Colors.red),
-            tooltip: 'Delete',
-            onPressed: () async {
-              await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Delete child category'),
-                  content: const Text(
-                    'Are you sure you want to delete this category?',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        final navigator = Navigator.of(context);
-                        final categoryModel = context.read<CategoryModel>();
-                        await categoryModel.deleteCategory(child.id);
-                        if (mounted) {
-                          setState(() {
-                            _childrenFuture = _loadChildren();
-                          });
-                        }
-                        if (context.mounted) navigator.pop(true);
-                      },
-                      child: const Text(
-                        'Delete',
-                        style: TextStyle(color: Colors.red),
+            tooltip: child.children.isEmpty
+                ? 'Delete'
+                : 'Remove child categories first',
+            onPressed: child.children.isEmpty
+                ? () async {
+                    final categoryModel = context.read<CategoryModel>();
+                    final deleted = await showDialog<bool>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (context) => ConfirmationDialog(
+                        title: 'Delete child category',
+                        description:
+                            'Are you sure you want to delete this category?',
+                        submitLabel: 'Delete',
+                        onSubmitCallback: () async {
+                          await categoryModel.deleteCategory(child.id);
+                          return true;
+                        },
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    );
+                    if (deleted == true && mounted) {
+                      setState(() {
+                        _childrenFuture = _loadChildren();
+                      });
+                    }
+                  }
+                : null,
           ),
         ],
       ),
@@ -583,61 +580,37 @@ class _CategoryFormState extends State<CategoryForm> {
                         subtitle: const Text(
                           'Set color of all child categories to parent\'s color',
                         ),
-                        onTap: () async {
-                          final navigator = Navigator.of(context);
-                          final categoryModel = context.read<CategoryModel>();
-                          final color = _color;
-                          await categoryModel.updateDescendantsColor(
-                            widget.categoryData!.id,
-                            color.toInt32,
-                          );
-                          if (!mounted || !context.mounted) return;
-                          navigator.pop();
-                          setState(() {
-                            _childrenFuture = _loadChildren();
-                          });
-                        },
+                        onTap: () => Navigator.pop(context, 'color'),
                       ),
                       ListTile(
                         leading: const Icon(Icons.delete_outline),
                         title: const Text('Remove all children'),
                         onTap: () async {
+                          final categoryModel = context.read<CategoryModel>();
                           await showDialog<bool>(
                             context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Bulk Remove Children'),
-                              content: const Text(
-                                'Are you sure you want to remove all child categories?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(context, false),
-                                  child: const Text('Cancel'),
-                                ),
-                                TextButton(
-                                  onPressed: () async {
-                                    final navigator = Navigator.of(context);
-                                    final categoryModel =
-                                        context.read<CategoryModel>();
-                                    for (var child in children) {
-                                      await categoryModel.deleteCategory(
-                                        child.id,
-                                      );
-                                    }
-                                    if (mounted) {
-                                      setState(() {
-                                        _childrenFuture = _loadChildren();
-                                      });
-                                    }
-                                    if (context.mounted) navigator.pop(true);
-                                  },
-                                  child: const Text(
-                                    'Remove',
-                                    style: TextStyle(color: Colors.red),
-                                  ),
-                                ),
-                              ],
+                            barrierDismissible: false,
+                            builder: (context) => ConfirmationDialog(
+                              title: 'Bulk Remove Children',
+                              description:
+                                  'Are you sure you want to remove all child categories?',
+                              submitLabel: 'Remove',
+                              onSubmitCallback: () async {
+                                try {
+                                  for (final child in children) {
+                                    await categoryModel.deleteCategorySubtree(
+                                      child.id,
+                                    );
+                                  }
+                                  return true;
+                                } finally {
+                                  if (mounted) {
+                                    setState(() {
+                                      _childrenFuture = _loadChildren();
+                                    });
+                                  }
+                                }
+                              },
                             ),
                           );
                         },
@@ -654,10 +627,34 @@ class _CategoryFormState extends State<CategoryForm> {
               );
               if (action == 'reparent' && mounted) {
                 await _reparentChildren();
+              } else if (action == 'color' && mounted) {
+                await _colorChildren();
               }
             },
       child: const Text('Manage', style: TextStyle(fontSize: 14)),
     );
+  }
+
+  Future<void> _colorChildren() async {
+    final categoryModel = context.read<CategoryModel>();
+    setState(() => _isReparenting = true);
+    try {
+      await categoryModel.updateDescendantsColor(
+        widget.categoryData!.id,
+        _color.toInt32,
+      );
+      if (mounted) setState(() => _childrenFuture = _loadChildren());
+    } catch (error, stackTrace) {
+      debugPrint('Failed to color children: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not color children: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isReparenting = false);
+    }
   }
 
   Future<void> _reparentChildren() async {
@@ -690,8 +687,10 @@ class _CategoryFormState extends State<CategoryForm> {
       setState(() {
         _isReparenting = true;
       });
-      final count =
-          await categoryModel.reparentChildren(sourceId, destination?.id);
+      final count = await categoryModel.reparentChildren(
+        sourceId,
+        destination?.id,
+      );
       if (!mounted) return;
       setState(() {
         _childrenFuture = _loadChildren();

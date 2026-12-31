@@ -78,10 +78,9 @@ class _BudgetFormState extends State<BudgetForm> {
         children: [
           CancelActionButton(
             isDeletion: widget.budgetData != null,
-            onSubmitCallback: () {
-              Provider.of<BudgetModel>(context, listen: false)
-                  .deleteBudget(widget.budgetData!.id);
-            },
+            onSubmitCallback: () =>
+                Provider.of<BudgetModel>(context, listen: false)
+                    .deleteBudget(widget.budgetData!.id),
           ),
           const SizedBox(width: 5),
           FloatingActionButton.extended(

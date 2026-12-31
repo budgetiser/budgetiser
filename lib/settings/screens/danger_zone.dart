@@ -98,9 +98,10 @@ class DangerZone extends StatelessWidget {
               subtitle: const Text(
                 'Imports a compatible \'.json\' data file. App settings included.',
               ),
-              onTap: () async {
-                showDialog(
+              onTap: () {
+                showDialog<bool>(
                   context: context,
+                  barrierDismissible: false,
                   builder: (BuildContext context) {
                     return ConfirmationDialog(
                       title: 'Attention',
@@ -113,21 +114,16 @@ class DangerZone extends StatelessWidget {
                         );
 
                         if (pickedFile == null) {
-                          return; // User canceled the picker
+                          return false;
                         }
                         String? filePath = pickedFile.path;
                         if (filePath == null) {
-                          return; // Invalid file
+                          throw StateError('The selected file has no path.');
                         }
 
-                        DatabaseHelper.instance
+                        await DatabaseHelper.instance
                             .setDatabaseContentWithJson(filePath);
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-                      },
-                      onCancelCallback: () {
-                        Navigator.pop(context);
+                        return true;
                       },
                     );
                   },
@@ -144,9 +140,10 @@ class DangerZone extends StatelessWidget {
               subtitle: const Text(
                 'Imports a database-file.',
               ),
-              onTap: () async {
-                showDialog(
+              onTap: () {
+                showDialog<bool>(
                   context: context,
+                  barrierDismissible: false,
                   builder: (BuildContext context) {
                     return ConfirmationDialog(
                       title: 'Attention',
@@ -159,23 +156,17 @@ class DangerZone extends StatelessWidget {
                         );
 
                         if (pickedFile == null) {
-                          return; // User canceled the picker
+                          return false;
                         }
                         String? filePath = pickedFile.path;
                         if (filePath == null || !filePath.endsWith('.db')) {
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                          return; // Invalid file
+                          throw StateError(
+                            'Select a .db file with a valid path.',
+                          );
                         }
-                        DatabaseHelper.instance
+                        await DatabaseHelper.instance
                             .importDatabaseFromPath(filePath);
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-                      },
-                      onCancelCallback: () {
-                        Navigator.pop(context);
+                        return true;
                       },
                     );
                   },
@@ -193,9 +184,10 @@ class DangerZone extends StatelessWidget {
               subtitle: const Text(
                 'Clear all entries',
               ),
-              onTap: () async {
-                showDialog(
+              onTap: () {
+                showDialog<bool>(
                   context: context,
+                  barrierDismissible: false,
                   builder: (BuildContext context) {
                     return ConfirmationDialog(
                       title: 'Attention',
@@ -203,13 +195,7 @@ class DangerZone extends StatelessWidget {
                           'This action cannot be undone! All data will be lost.',
                       onSubmitCallback: () async {
                         await DatabaseHelper.instance.resetDB();
-
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-                      },
-                      onCancelCallback: () {
-                        Navigator.pop(context);
+                        return true;
                       },
                     );
                   },
@@ -226,67 +212,95 @@ class DangerZone extends StatelessWidget {
               subtitle: const Text(
                 'Clear all entries and fill with demo data',
               ),
-              onTap: () async {
-                showDialog(
+              onTap: () {
+                showDialog<void>(
                   context: context,
-                  builder: (BuildContext context) {
-                    return AlertDialog(
-                      title: const Text('Select dataset'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('cancel'),
-                        ),
-                      ],
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 16,
-                      ),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                              'This action cannot be undone! All current data will be lost.',
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Flexible(
-                            child: SizedBox(
-                              width: double.maxFinite,
-                              child: ListView.builder(
-                                itemCount: allDataSets.length,
-                                shrinkWrap: true,
-                                itemBuilder: (context, index) {
-                                  return ListTile(
-                                    title: Text(
-                                      allDataSets[index].runtimeType.toString(),
-                                    ),
-                                    onTap: () async {
-                                      await DatabaseHelper.instance.resetDB();
-                                      DatabaseHelper.instance.fillDBwithTMPdata(
-                                        allDataSets[index],
-                                      );
-                                      if (context.mounted) {
-                                        Navigator.of(context).pop();
-                                      }
-                                    },
-                                  );
-                                  // return Text('Nothing to select!');
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                  barrierDismissible: false,
+                  builder: (context) => const _DatasetResetDialog(),
                 );
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DatasetResetDialog extends StatefulWidget {
+  const _DatasetResetDialog();
+
+  @override
+  State<_DatasetResetDialog> createState() => _DatasetResetDialogState();
+}
+
+class _DatasetResetDialogState extends State<_DatasetResetDialog> {
+  bool _isSubmitting = false;
+  Object? _error;
+
+  Future<void> _reset(int index) async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      await DatabaseHelper.instance.resetDB();
+      await DatabaseHelper.instance.fillDBwithTMPdata(allDataSets[index]);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Reset with dataset failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: AlertDialog(
+        title: const Text('Select dataset'),
+        actions: [
+          TextButton(
+            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+            child: const Text('cancel'),
+          ),
+        ],
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'This action cannot be undone! All current data will be lost.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+            if (_isSubmitting) const Text('Please wait...'),
+            if (_error != null)
+              Text(
+                'Action failed: $_error',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  itemCount: allDataSets.length,
+                  shrinkWrap: true,
+                  itemBuilder: (context, index) => ListTile(
+                    title: Text(allDataSets[index].runtimeType.toString()),
+                    onTap: _isSubmitting ? null : () => _reset(index),
+                  ),
+                ),
+              ),
             ),
           ],
         ),

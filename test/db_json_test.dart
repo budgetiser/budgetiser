@@ -23,15 +23,18 @@ void main() {
     // Change the default factory
     databaseFactory = databaseFactoryFfi;
 
-    var db = await openDatabase(
-      inMemoryDatabasePath,
-    );
+    var db = await openDatabase(inMemoryDatabasePath);
     dbh = DatabaseHelper.instance..setDatabase(db);
     await dbh.resetDB();
     await dbh.fillDBwithTMPdata(OldDataset());
   });
   WidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
+
+  test('Color hex output omits alpha', () {
+    expect(const Color(0xFFFF5733).toHex(), '#FF5733');
+    expect(const Color(0x8055AA11).toHex(), '#55AA11');
+  });
 
   test('Test JSON Ex- and Import', () async {
     var fullJSON1 = await dbh.generateRobustJSON();
@@ -100,7 +103,7 @@ void main() {
           'balance': 0.0,
           'description': '',
           'archived': 1,
-        }
+        },
       ],
       'budget': [
         {
@@ -140,32 +143,13 @@ void main() {
         },
       ],
       'categoryBridge': [
-        {
-          'parent_id': 1,
-          'child_id': 1,
-          'distance': 0,
-        },
-        {
-          'parent_id': 2,
-          'child_id': 2,
-          'distance': 0,
-        },
-        {
-          'parent_id': 3,
-          'child_id': 3,
-          'distance': 0,
-        },
-        {
-          'parent_id': 2,
-          'child_id': 3,
-          'distance': 1,
-        },
+        {'parent_id': 1, 'child_id': 1, 'distance': 0},
+        {'parent_id': 2, 'child_id': 2, 'distance': 0},
+        {'parent_id': 3, 'child_id': 3, 'distance': 0},
+        {'parent_id': 2, 'child_id': 3, 'distance': 1},
       ],
       'categoryToBudget': [
-        {
-          'category_id': 1,
-          'budget_id': 1,
-        },
+        {'category_id': 1, 'budget_id': 1},
       ],
       'singleTransaction': [
         {

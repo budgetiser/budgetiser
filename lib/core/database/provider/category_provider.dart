@@ -44,8 +44,11 @@ class CategoryModel extends ChangeNotifier {
     // TODO: hierarchical
     Profiler.instance.start('getCategory $id');
     var db = await DatabaseHelper.instance.database;
-    final List<Map<String, dynamic>> maps =
-        await db.query('category', where: 'id = ?', whereArgs: [id]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'category',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
 
     Profiler.instance.end();
     return TransactionCategory.fromDBmap(maps[0]);
@@ -56,13 +59,13 @@ class CategoryModel extends ChangeNotifier {
     if (ids.isEmpty) {
       return [];
     }
-    final List<Map<String, dynamic>> maps =
-        await db.query('category', where: 'id IN (${ids.join(",")})');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'category',
+      where: 'id IN (${ids.join(",")})',
+    );
 
     return List.generate(maps.length, (i) {
-      return TransactionCategory.fromDBmap(
-        maps[i],
-      );
+      return TransactionCategory.fromDBmap(maps[i]);
     });
   }
 
@@ -221,11 +224,9 @@ class CategoryModel extends ChangeNotifier {
     GROUP BY
         c.id, c.name, c.icon, c.color, c.description, c.archived, cb.parent_id;
     ''');
-    var newMap = map.map(
-      (e) {
-        return Map.of(e);
-      },
-    ).toList();
+    var newMap = map.map((e) {
+      return Map.of(e);
+    }).toList();
     for (var i = 0; i < map.length; i++) {
       if (map[i]['children'] != null) {
         newMap[i]['children'] = map[i]['children']
@@ -239,9 +240,7 @@ class CategoryModel extends ChangeNotifier {
     }
 
     return List.generate(newMap.length, (i) {
-      return TransactionCategory.fromDBmap(
-        newMap[i],
-      );
+      return TransactionCategory.fromDBmap(newMap[i]);
     });
   }
 
@@ -263,18 +262,21 @@ class CategoryModel extends ChangeNotifier {
         conflictAlgorithm: ConflictAlgorithm.fail,
       );
     } else {
-      await db.execute('''
+      await db.execute(
+        '''
         INSERT INTO category (id, name, icon, color, description, archived)
         VALUES (?, ?, ?, ?, ?, ?);
-      ''', [
-        // TODO: why map
-        id,
-        map['name'],
-        map['icon'],
-        map['color'],
-        map['description'],
-        map['archived'],
-      ]);
+      ''',
+        [
+          // TODO: why map
+          id,
+          map['name'],
+          map['icon'],
+          map['color'],
+          map['description'],
+          map['archived'],
+        ],
+      );
     }
     if (category.parentID != null) {
       // List<Map<String, dynamic>> ancestors = await db.rawQuery('''
@@ -300,7 +302,11 @@ class CategoryModel extends ChangeNotifier {
 
     await db.insert(
       'categoryBridge',
-      {'parent_id': id, 'child_id': id, 'distance': 0},
+      {
+        'parent_id': id,
+        'child_id': id,
+        'distance': 0,
+      },
       conflictAlgorithm: ConflictAlgorithm.fail,
     );
     _notifyCategoryUpdate();
@@ -309,13 +315,41 @@ class CategoryModel extends ChangeNotifier {
   }
 
   Future<void> deleteCategory(int categoryID) async {
-    var db = await DatabaseHelper.instance.database;
-    await db.delete(
-      'category',
-      where: 'id = ?',
-      whereArgs: [categoryID],
-    );
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final descendants = await txn.query(
+        'categoryBridge',
+        columns: ['child_id'],
+        where: 'parent_id = ? AND distance > 0',
+        whereArgs: [categoryID],
+        limit: 1,
+      );
+      if (descendants.isNotEmpty) {
+        throw StateError('Cannot delete a category with descendants');
+      }
+      await txn.delete('category', where: 'id = ?', whereArgs: [categoryID]);
+    });
 
+    _notifyCategoryUpdate();
+  }
+
+  Future<void> deleteCategorySubtree(int categoryID) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final descendants = await txn.query(
+        'categoryBridge',
+        columns: ['child_id'],
+        where: 'parent_id = ? AND distance > 0',
+        whereArgs: [categoryID],
+      );
+      final ids = <int>{
+        categoryID,
+        ...descendants.map((row) => row['child_id'] as int),
+      };
+      for (final id in ids) {
+        await txn.delete('category', where: 'id = ?', whereArgs: [id]);
+      }
+    });
     _notifyCategoryUpdate();
   }
 

@@ -151,12 +151,11 @@ class _TransactionFormState extends State<TransactionForm> {
         children: [
           CancelActionButton(
             isDeletion: hasInitialData,
-            onSubmitCallback: () {
-              Provider.of<TransactionModel>(context, listen: false)
-                  .deleteSingleTransactionById(
-                widget.initialSingleTransactionData!.id,
-              );
-            },
+            onSubmitCallback: () =>
+                Provider.of<TransactionModel>(context, listen: false)
+                    .deleteSingleTransactionById(
+              widget.initialSingleTransactionData!.id,
+            ),
           ),
           const SizedBox(width: 5),
           // Save button
