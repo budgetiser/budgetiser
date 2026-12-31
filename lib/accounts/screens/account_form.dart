@@ -260,8 +260,13 @@ class _AccountFormState extends State<AccountForm> {
                           label: const Text('View all transactions'),
                           icon: const Icon(Icons.list),
                           heroTag: 'viewTransactions',
-                          onPressed: () {
+                          onPressed: () async {
                             if (widget.onViewTransactions != null) {
+                              if (_hasUnsavedChanges() &&
+                                  await _confirmDiscard() != true) {
+                                return;
+                              }
+                              if (!context.mounted) return;
                               final account = widget.initialAccount!;
                               Navigator.of(context)
                                   .popUntil((route) => route.isFirst);

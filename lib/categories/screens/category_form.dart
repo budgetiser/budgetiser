@@ -200,7 +200,6 @@ class _CategoryFormState extends State<CategoryForm> {
         ) ??
         false;
     final error = duplicate ? 'This category name already exists' : null;
-    if (_nameError == error) return;
     setState(() => _nameError = error);
   }
 
